@@ -4,34 +4,93 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Вход в систему заявок</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@400;700&amp;display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<h1>Вход в систему заявок</h1>
+    <svg
+        class="tools-background"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 1440 1024"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        focusable="false"
+    >
+        {% for top, lefts in [
+            (-32, [-176, 223, 640, 1049]),
+            (365, [-158, 241, 658, 1067]),
+            (745, [-176, 223, 640, 1049])
+        ] %}
+            {% for left in lefts %}
+                <image
+                    href="{{ url_for('static', filename='images/tools.png') }}"
+                    x="{{ left }}"
+                    y="{{ top }}"
+                    width="586"
+                    height="308"
+                />
+            {% endfor %}
+        {% endfor %}
+    </svg>
 
-<form method="post">
-    <div>
-        <label for="email">Электронная почта</label>
-        <input
-            type="email"
-            id="email"
-            name="email"
-            placeholder="Введите почту"
-            required
+    <header class="site-header">
+        <img
+            class="site-header-logo"
+            src="{{ url_for('static', filename='images/spbu-header-logo.png') }}"
+            alt=""
+            width="94"
+            height="88"
         >
-    </div>
+        <p class="site-header-name">
+            Санкт-Петербургский<br>
+            государственный<br>
+            университет
+        </p>
+    </header>
 
-    <div>
-        <label for="password">Пароль</label>
-        <input
-            type="password"
-            id="password"
-            name="password"
-            placeholder="Введите пароль"
-            required
-        >
-    </div>
+    <main class="auth-page">
+        <section class="auth-card" aria-labelledby="login-title">
+            <img
+                class="auth-logo"
+                src="{{ url_for('static', filename='images/spbu-logo.png') }}"
+                alt="Герб Санкт-Петербургского государственного университета"
+                width="68"
+                height="90"
+            >
+            <h1 id="login-title">Вход в систему заявок</h1>
 
-    <button type="button">Войти</button>
-</form>
+            <form class="auth-form" method="post">
+                <div class="auth-field">
+                    <label class="visually-hidden" for="email">Электронная почта</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="Электронная почта"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="visually-hidden" for="password">Пароль</label>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Пароль"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <p class="auth-register">Нет аккаунта? Зарегистрироваться</p>
+
+                <button class="auth-submit" type="button">Войти</button>
+            </form>
+        </section>
+    </main>
 </body>
 </html>
