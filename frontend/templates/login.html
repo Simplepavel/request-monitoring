@@ -1,7 +1,17 @@
 {% extends "auth_base.html" %}
 
+{% block page_modifier %}{% if login_error or registration_success %} auth-page--login-notice{% endif %}{% endblock %}
+{% block card_modifier %}{% if login_error %} auth-card--login-error{% elif registration_success %} auth-card--login-success{% endif %}{% endblock %}
+
 {% block auth_content %}
             <h1 id="login-title">Вход в систему заявок</h1>
+
+            {% if registration_success %}
+            <p class="auth-success" role="status">
+                Регистрация прошла успешно<br>
+                Войдите в аккаунт
+            </p>
+            {% endif %}
 
             <form class="auth-form" method="post">
                 <div class="auth-field">
@@ -12,6 +22,10 @@
                         name="email"
                         placeholder="Электронная почта"
                         autocomplete="email"
+                        {% if login_error %}
+                        aria-invalid="true"
+                        aria-describedby="login-error"
+                        {% endif %}
                         required
                     >
                 </div>
@@ -24,9 +38,17 @@
                         name="password"
                         placeholder="Пароль"
                         autocomplete="current-password"
+                        {% if login_error %}
+                        aria-invalid="true"
+                        aria-describedby="login-error"
+                        {% endif %}
                         required
                     >
                 </div>
+
+                {% if login_error %}
+                <p class="auth-error" id="login-error" role="alert">Неверная почта или пароль</p>
+                {% endif %}
 
                 <p class="auth-register">Нет аккаунта? <a class="auth-link" href="{{ url_for('register') }}">Зарегистрироваться</a></p>
 

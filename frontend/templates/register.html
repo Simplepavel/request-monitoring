@@ -1,8 +1,8 @@
 {% extends "auth_base.html" %}
 
 {% block title %}Регистрация в системе заявок{% endblock %}
-{% block page_modifier %} auth-page--register{% endblock %}
-{% block card_modifier %} auth-card--register{% endblock %}
+{% block page_modifier %} auth-page--register{% if email_exists %} auth-page--register-error{% endif %}{% endblock %}
+{% block card_modifier %} auth-card--register{% if email_exists %} auth-card--register-error{% endif %}{% endblock %}
 {% block heading_id %}register-title{% endblock %}
 
 {% block auth_content %}
@@ -59,7 +59,7 @@
                     >
                 </div>
 
-                <div class="auth-field">
+                <div class="auth-field{% if email_exists %} auth-field--error{% endif %}">
                     <label class="auth-label" for="email">Электронная почта</label>
                     <input
                         type="email"
@@ -67,8 +67,15 @@
                         name="email"
                         placeholder="st123456@student.spbu.ru"
                         autocomplete="email"
+                        {% if email_exists %}
+                        aria-invalid="true"
+                        aria-describedby="email-error"
+                        {% endif %}
                         required
                     >
+                    {% if email_exists %}
+                    <p class="auth-field-error" id="email-error" role="alert">Пользователь с такой почтой уже зарегистрирован</p>
+                    {% endif %}
                 </div>
 
                 <div class="auth-field">
