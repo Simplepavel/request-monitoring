@@ -1,0 +1,94 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Регистрация в системе заявок{% endblock %}
+{% block page_modifier %} auth-page--register{% endblock %}
+{% block card_modifier %} auth-card--register{% endblock %}
+{% block heading_id %}register-title{% endblock %}
+
+{% block auth_content %}
+            <h1 id="register-title">Регистрация</h1>
+
+            <form class="auth-form auth-form--register" method="post">
+                <div class="auth-field">
+                    <label class="auth-label" for="last-name">Фамилия</label>
+                    <input
+                        type="text"
+                        id="last-name"
+                        name="last_name"
+                        placeholder="Введите фамилию"
+                        autocomplete="family-name"
+                        required
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="first-name">Имя</label>
+                    <input
+                        type="text"
+                        id="first-name"
+                        name="first_name"
+                        placeholder="Введите имя"
+                        autocomplete="given-name"
+                        required
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="patronymic">
+                        Отчество <span class="auth-field-note" id="patronymic-note">Необязательно</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="patronymic"
+                        name="patronymic"
+                        placeholder="Введите отчество"
+                        autocomplete="additional-name"
+                        aria-describedby="patronymic-note"
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="phone">Телефон</label>
+                    <input
+                        type="tel"
+                        id="phone"
+                        name="phone"
+                        placeholder="+79991234567"
+                        autocomplete="tel"
+                        required
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="email">Электронная почта</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="st123456@student.spbu.ru"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="password">
+                        Пароль <span class="auth-field-note" id="password-note">Не менее 12 символов</span>
+                    </label>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Придумайте пароль"
+                        autocomplete="new-password"
+                        minlength="12"
+                        aria-describedby="password-note"
+                        required
+                    >
+                </div>
+
+                <button class="auth-submit" type="button">Зарегистрироваться</button>
+
+                <p class="auth-login">Уже есть аккаунт? <a class="auth-link" href="{{ url_for('login') }}">Войти</a></p>
+            </form>
+{% endblock %}
