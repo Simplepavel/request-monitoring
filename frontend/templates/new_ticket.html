@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 
-{% block title %}Создание заявки{% endblock %}
+{% block title %}{{ form_title }}{% endblock %}
 
 {% block workspace_card_modifier %} workspace-card--ticket-form{% endblock %}
 
@@ -10,7 +10,11 @@
 {% endblock %}
 
 {% block page_content %}
-            <h1 class="workspace-title" id="page-title">Создание заявки</h1>
+            <h1 class="workspace-title" id="page-title">{{ form_title }}</h1>
+
+            {% if rejection_reason %}
+            {% include "_ticket_rejection.html" %}
+            {% endif %}
 
             {% if form_checked %}
             <p class="ticket-form-notice" role="status">Данные заполнены верно. Заявка пока не отправлена.</p>
@@ -20,7 +24,7 @@
             <p class="ticket-form-error-summary" role="alert">Проверьте выделенные поля. Остальные данные сохранены в форме.</p>
             {% endif %}
 
-            <form class="ticket-form" action="{{ url_for('new_ticket') }}" method="post" novalidate>
+            <form class="ticket-form" action="{{ form_action }}" method="post" novalidate>
                 <div class="ticket-form-row">
                     <label class="ticket-form-label" for="title">
                         Название проблемы
@@ -105,8 +109,8 @@
                 </div>
 
                 <div class="ticket-form-actions">
-                    <button class="workspace-button workspace-button--primary" type="submit">Отправить заявку</button>
-                    <a class="workspace-button workspace-button--secondary" href="{{ url_for('my_tickets') }}">Отмена</a>
+                    <button class="workspace-button workspace-button--primary" type="submit">{{ submit_label }}</button>
+                    <a class="workspace-button workspace-button--secondary" href="{{ cancel_url }}">Отмена</a>
                 </div>
             </form>
 {% endblock %}

@@ -1,0 +1,7 @@
+            <section class="ticket-rejection" aria-labelledby="rejection-title">
+                <h2 id="rejection-title">Причина отклонения</h2>
+                <p>{{ rejection_reason }}</p>
+                {% if edit_url %}
+                <a class="workspace-button workspace-button--primary" href="{{ edit_url }}">Исправить и отправить повторно</a>
+                {% endif %}
+            </section>

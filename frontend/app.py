@@ -7,6 +7,7 @@ from demo_data import (
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_DORMITORIES,
     DEMO_POSITIONS,
+    DEMO_REJECTED_BY_EXECUTOR_EVENTS,
     DEMO_TICKET_ASSIGNEES,
     DEMO_TICKET_FORM,
     DEMO_TICKET_HISTORY,
@@ -117,6 +118,11 @@ def new_ticket():
 
     return render_template(
         "new_ticket.html",
+        form_title="Создание заявки",
+        form_action=url_for("new_ticket"),
+        submit_label="Отправить заявку",
+        cancel_url=url_for("my_tickets"),
+        rejection_reason="",
         values=values,
         errors=errors,
         form_checked=form_checked,
@@ -125,8 +131,7 @@ def new_ticket():
     ), 400 if errors else 200
 
 
-@app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
-def ticket_detail(ticket_id):
+def _get_demo_ticket(ticket_id):
     source = next(
         (ticket for ticket in DEMO_TICKETS if ticket["id"] == ticket_id),
         None,
@@ -137,15 +142,24 @@ def ticket_detail(ticket_id):
     ticket = {**source, **DEMO_TICKET_ASSIGNEES[ticket_id]}
     history = [event.copy() for event in DEMO_TICKET_HISTORY.get(ticket_id, [])]
     preview_state = None
-    if (
-        request.args.get("state") == "awaiting-confirmation"
-        and ticket_id in DEMO_AWAITING_CONFIRMATION_EVENTS
-    ):
-        preview_state = "awaiting-confirmation"
-        event = DEMO_AWAITING_CONFIRMATION_EVENTS[ticket_id].copy()
+    preview_events = {
+        "awaiting-confirmation": DEMO_AWAITING_CONFIRMATION_EVENTS,
+        "rejected-by-executor": DEMO_REJECTED_BY_EXECUTOR_EVENTS,
+    }
+    requested_state = request.args.get("state")
+    event = preview_events.get(requested_state, {}).get(ticket_id)
+    if event:
+        preview_state = requested_state
+        event = event.copy()
         history.append(event)
         ticket["status"] = event["to_status"]
 
+    return ticket, history, preview_state
+
+
+@app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
+def ticket_detail(ticket_id):
+    ticket, history, preview_state = _get_demo_ticket(ticket_id)
     action_notice = ""
     action_error = ""
     return_error = ""
@@ -180,6 +194,29 @@ def ticket_detail(ticket_id):
                 else "Заявка возвращена на доработку."
             )
 
+    return _render_ticket_detail(
+        ticket, history, preview_state,
+        action_notice=action_notice,
+        action_error=action_error,
+        return_error=return_error,
+        return_comment=return_comment,
+        response_status=response_status,
+    )
+
+
+def _rejection_reason(history):
+    return next(
+        (event["comment"] for event in reversed(history)
+         if event["to_status"] == "rejected_by_executor" and event["comment"]),
+        "Причина отклонения недоступна.",
+    )
+
+
+def _render_ticket_detail(
+    ticket, history, preview_state,
+    action_notice="", action_error="", return_error="", return_comment="",
+    response_status=200,
+):
     position_label = next(
         (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
         "Не указана",
@@ -188,6 +225,11 @@ def ticket_detail(ticket_id):
     if selected_filter not in TICKET_FILTERS:
         selected_filter = "all"
 
+    navigation = {
+        "ticket_id": ticket["id"],
+        "filter": selected_filter,
+        "state": preview_state,
+    }
     return render_template(
         "ticket_detail.html",
         ticket=ticket,
@@ -195,12 +237,92 @@ def ticket_detail(ticket_id):
         status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
         history=history,
         history_labels=TICKET_HISTORY_LABELS,
+        history_actor_names={
+            person["assignee_id"]: person["assignee_name"]
+            for person in DEMO_TICKET_ASSIGNEES.values() if person["assignee_id"]
+        },
         back_url=url_for("my_tickets", filter=selected_filter),
-        detail_url=url_for(
-            "ticket_detail", ticket_id=ticket_id, filter=selected_filter, state=preview_state,
+        detail_url=url_for("ticket_detail", **navigation),
+        edit_url=(
+            url_for("edit_ticket", **navigation)
+            if ticket["status"] == "rejected_by_executor" else None
+        ),
+        rejection_reason=(
+            _rejection_reason(history) if ticket["status"] == "rejected_by_executor" else ""
         ),
         action_notice=action_notice,
         action_error=action_error,
         return_error=return_error,
         return_comment=return_comment,
     ), response_status
+
+
+@app.route("/tickets/<int:ticket_id>/edit", methods=["GET", "POST"])
+def edit_ticket(ticket_id):
+    ticket, history, preview_state = _get_demo_ticket(ticket_id)
+    if ticket["status"] != "rejected_by_executor":
+        return _render_ticket_detail(
+            ticket, history, preview_state,
+            action_error="Редактировать и отправить повторно можно только заявку, отклоненную исполнителем.",
+            response_status=409,
+        )
+
+    selected_filter = request.args.get("filter", "all")
+    if selected_filter not in TICKET_FILTERS:
+        selected_filter = "all"
+    navigation = {"ticket_id": ticket_id, "filter": selected_filter, "state": preview_state}
+    values = {name: str(ticket.get(name) or "") for name in TICKET_FORM_FIELDS}
+    values["dormitory_id"] = next(
+        (str(item["id"]) for item in DEMO_DORMITORIES
+         if item["number"] == ticket["dormitory_number"]), "",
+    )
+    values["position_id"] = next(
+        (str(item["id"]) for item in DEMO_POSITIONS
+         if item["name"] == ticket["position_name"]), "",
+    )
+    errors = {}
+    if request.method == "POST":
+        values = {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
+        errors = validate_ticket_form(values, DEMO_DORMITORIES, DEMO_POSITIONS)
+        if not errors:
+            dormitory = next(item for item in DEMO_DORMITORIES if str(item["id"]) == values["dormitory_id"])
+            position = next(item for item in DEMO_POSITIONS if str(item["id"]) == values["position_id"])
+            ticket.update({
+                "title": values["title"],
+                "dormitory_number": dormitory["number"],
+                "block_number": int(values["block_number"]),
+                "room_letter": values["room_letter"],
+                "location_description": values["location_description"],
+                "position_name": position["name"],
+                "description": values["description"],
+                "status": "pending_review",
+                "assignee_id": None,
+                "assignee_name": "",
+                "finished_at": None,
+            })
+            history.append({
+                "from_status": "rejected_by_executor",
+                "to_status": "pending_review",
+                "changed_by": 1,
+                "comment": "",
+                "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
+            })
+            return _render_ticket_detail(
+                ticket, history, preview_state,
+                action_notice="Заявка отправлена повторно и ожидает принятия.",
+            )
+
+    return render_template(
+        "new_ticket.html",
+        form_title=f"Редактирование заявки №{ticket_id}",
+        form_action=url_for("edit_ticket", **navigation),
+        submit_label="Отправить повторно",
+        cancel_url=url_for("ticket_detail", **navigation),
+        rejection_reason=_rejection_reason(history),
+        edit_url=None,
+        values=values,
+        errors=errors,
+        form_checked=False,
+        dormitories=DEMO_DORMITORIES,
+        positions=DEMO_POSITIONS,
+    ), 400 if errors else 200

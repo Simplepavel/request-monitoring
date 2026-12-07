@@ -113,6 +113,40 @@
     line-height: 1.2;
 }
 
+.ticket-rejection {
+    margin-top: 32px;
+    padding: 20px 24px;
+    background-color: rgba(138, 52, 40, 0.1);
+    border-radius: 20px;
+}
+
+.ticket-rejection h2 {
+    margin: 0 0 12px;
+    color: #8A3428;
+    font-size: 24px;
+    line-height: 1.25;
+}
+
+.ticket-rejection p {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ticket-rejection .workspace-button {
+    min-height: 44px;
+    max-width: 100%;
+    margin-top: 20px;
+    padding: 6px 18px;
+    font-size: 20px;
+}
+
+.ticket-rejection .workspace-button:hover {
+    filter: brightness(0.95);
+}
+
 .ticket-filters {
     display: flex;
     flex-wrap: wrap;

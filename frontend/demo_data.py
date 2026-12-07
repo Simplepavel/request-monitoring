@@ -132,3 +132,13 @@ DEMO_AWAITING_CONFIRMATION_EVENTS = {
         "changed_at": "2026-12-07T16:00:00+03:00",
     },
 }
+
+DEMO_REJECTED_BY_EXECUTOR_EVENTS = {
+    12: {
+        "from_status": "in_progress",
+        "to_status": "rejected_by_executor",
+        "changed_by": 2,
+        "comment": "Недостаточно информации. Уточните описание проблемы и место ее возникновения.",
+        "changed_at": "2026-12-07T12:30:00+03:00",
+    },
+}
