@@ -1,0 +1,235 @@
+.workspace-card--ticket-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 780px;
+    padding-top: 64px;
+    padding-bottom: 80px;
+}
+
+.workspace-card--ticket-form .workspace-title {
+    margin-bottom: 26px;
+}
+
+.ticket-form-notice {
+    margin: 0 0 28px;
+    color: #60666F;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.ticket-form {
+    display: grid;
+    flex: 1;
+    align-content: space-between;
+    gap: 28px;
+}
+
+.ticket-form-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.ticket-form-label {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 24px;
+}
+
+.ticket-form-note {
+    display: block;
+    color: #60666F;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.ticket-form-control {
+    min-width: 0;
+}
+
+.ticket-input {
+    display: block;
+    width: 100%;
+    height: 42px;
+    min-width: 0;
+    padding: 0 18px;
+    color: #1E1E1E;
+    background-color: #EBEBEB;
+    border: 1px solid #60666F;
+    border-radius: 100px;
+    font: inherit;
+    font-size: 20px;
+}
+
+.ticket-input::placeholder {
+    color: #60666F;
+    opacity: 0.65;
+}
+
+.ticket-select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("images/chevron-down.svg");
+    background-position: right 14px center;
+    background-repeat: no-repeat;
+    background-size: 12px 8px;
+    cursor: pointer;
+}
+
+.ticket-select:has(option[value=""]:checked) {
+    color: #60666F;
+}
+
+.ticket-number-input {
+    appearance: textfield;
+}
+
+.ticket-number-input::-webkit-inner-spin-button,
+.ticket-number-input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+.ticket-form-location {
+    display: grid;
+    grid-template-columns: 212px 212px 260px;
+    align-items: start;
+    gap: 20px;
+}
+
+.ticket-form-location-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ticket-form-location-field > .ticket-form-label {
+    flex-shrink: 0;
+    padding-top: 9px;
+}
+
+.ticket-form-location-field > .ticket-form-control {
+    flex: 1;
+}
+
+.ticket-textarea {
+    height: 126px;
+    min-height: 126px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    border-radius: 24px;
+    resize: vertical;
+}
+
+.ticket-form-row--description {
+    align-items: center;
+}
+
+.ticket-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px 68px;
+    margin-top: 24px;
+}
+
+.ticket-form-actions > .workspace-button {
+    min-width: 244px;
+    min-height: 46px;
+    max-width: 100%;
+}
+
+.ticket-form-actions > .workspace-button--primary {
+    min-width: 286px;
+}
+
+.workspace-button--secondary {
+    color: #60666F;
+    background-color: #EBEBEB;
+    border: 1px solid #60666F;
+}
+
+.workspace-button:not(:disabled) {
+    cursor: pointer;
+}
+
+.workspace-button--primary:not(:disabled):hover {
+    filter: brightness(0.95);
+}
+
+.ticket-input:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 3px;
+}
+
+.ticket-input[aria-invalid="true"] {
+    border: 2px solid #8A3428;
+}
+
+.ticket-field-error {
+    margin: 6px 0 0;
+    color: #8A3428;
+    font-size: 16px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.ticket-form-error-summary {
+    margin: 0 0 24px;
+    padding: 12px 18px;
+    color: #8A3428;
+    background-color: rgba(138, 52, 40, 0.12);
+    border-radius: 16px;
+    font-size: 18px;
+}
+
+@media (max-width: 900px) {
+    .workspace-card--ticket-form {
+        min-height: 0;
+        padding-top: 40px;
+        padding-bottom: 48px;
+    }
+
+    .ticket-form {
+        align-content: start;
+        gap: 24px;
+    }
+
+    .ticket-form-location {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+
+    .ticket-form-location-field {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+    }
+
+    .ticket-form-location-field > .ticket-form-label {
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .workspace-card--ticket-form {
+        padding-top: 32px;
+        padding-bottom: 40px;
+    }
+
+    .ticket-form-row,
+    .ticket-form-location-field {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .ticket-form-actions > .workspace-button {
+        width: 100%;
+        min-width: 0;
+        font-size: 22px;
+    }
+}

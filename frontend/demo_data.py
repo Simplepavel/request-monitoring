@@ -1,5 +1,36 @@
-"""Примеры для верстки. Названия полей совпадают с GET /tickets/my в Go API."""
+"""Примеры для верстки без обращения к Go API."""
 
+# При подключении API справочники будут загружаться из /dormitories и /positions.
+DEMO_DORMITORIES = [
+    {"id": 1, "number": 10},
+    {"id": 2, "number": 12},
+    {"id": 3, "number": 13},
+    {"id": 4, "number": 14},
+    {"id": 5, "number": 15},
+    {"id": 6, "number": 16},
+    {"id": 8, "number": 20},
+    {"id": 7, "number": 21},
+    {"id": 9, "number": 22},
+    {"id": 10, "number": 23},
+]
+
+DEMO_POSITIONS = [
+    {"id": 1, "name": "plumber", "label": "Сантехник"},
+    {"id": 2, "name": "electrician", "label": "Электрик"},
+    {"id": 3, "name": "locksmith", "label": "Слесарь"},
+]
+
+DEMO_TICKET_FORM = {
+    "title": "Не работает розетка",
+    "dormitory_id": "1",
+    "block_number": "305",
+    "room_letter": "а",
+    "location_description": "Возле холодильника",
+    "position_id": "2",
+    "description": "Розетка искрит при подключении прибора",
+}
+
+# Названия полей совпадают с GET /tickets/my в Go API.
 DEMO_TICKETS = [
     {
         "id": 12,

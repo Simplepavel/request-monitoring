@@ -2,7 +2,8 @@ from datetime import datetime
 
 from flask import Flask, render_template, request
 
-from demo_data import DEMO_TICKETS
+from demo_data import DEMO_DORMITORIES, DEMO_POSITIONS, DEMO_TICKET_FORM, DEMO_TICKETS
+from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 
 app = Flask(__name__)
 
@@ -75,3 +76,27 @@ def my_tickets():
         status_labels=TICKET_STATUS_LABELS,
         preview_state=preview_state,
     )
+
+
+@app.route("/tickets/new", methods=["GET", "POST"])
+def new_ticket():
+    values = dict.fromkeys(TICKET_FORM_FIELDS, "")
+    errors = {}
+    form_checked = False
+
+    if request.method == "POST":
+        values = {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
+        errors = validate_ticket_form(values, DEMO_DORMITORIES, DEMO_POSITIONS)
+        # Пока проверяем только форму: заявки не сохраняются и не отправляются в API.
+        form_checked = not errors
+    elif request.args.get("state") == "filled":
+        values.update(DEMO_TICKET_FORM)
+
+    return render_template(
+        "new_ticket.html",
+        values=values,
+        errors=errors,
+        form_checked=form_checked,
+        dormitories=DEMO_DORMITORIES,
+        positions=DEMO_POSITIONS,
+    ), 400 if errors else 200

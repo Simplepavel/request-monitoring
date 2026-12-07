@@ -40,7 +40,7 @@
                 {% if not has_tickets %}
                 <h2>У вас пока нет заявок</h2>
                 <p>Создайте заявку, чтобы сообщить о проблеме</p>
-                <button class="workspace-button workspace-button--primary" type="button" title="Создание заявок пока недоступно" disabled>Создать заявку</button>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('new_ticket') }}">Создать заявку</a>
                 {% elif selected_filter == 'active' %}
                 <h2>У вас нет активных заявок</h2>
                 <p>Завершенные заявки можно посмотреть во вкладке «Завершенные»</p>
