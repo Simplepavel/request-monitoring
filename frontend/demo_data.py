@@ -81,3 +81,43 @@ DEMO_TICKETS = [
         "created_at": "2026-11-21T12:00:00+03:00",
     },
 ]
+
+# Дополнительные поля GET /tickets/{id} для демонстрации экрана деталей.
+DEMO_TICKET_ASSIGNEES = {
+    12: {"assignee_id": 2, "assignee_name": "Иван Петров"},
+    11: {"assignee_id": None, "assignee_name": ""},
+    10: {"assignee_id": 4, "assignee_name": "Сергей Волков"},
+    9: {"assignee_id": 3, "assignee_name": "Алексей Смирнов"},
+}
+
+# Поля событий совпадают с GET /tickets/{id}/history.
+DEMO_TICKET_HISTORY = {
+    12: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-12-07T10:00:00+03:00"},
+        {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 2,
+         "comment": "", "changed_at": "2026-12-07T10:20:00+03:00"},
+    ],
+    11: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-12-06T14:00:00+03:00"},
+    ],
+    10: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-12-01T09:00:00+03:00"},
+        {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 4,
+         "comment": "", "changed_at": "2026-12-01T10:00:00+03:00"},
+        {"from_status": "in_progress", "to_status": "awaiting_confirmation", "changed_by": 4,
+         "comment": "", "changed_at": "2026-12-07T16:00:00+03:00"},
+    ],
+    9: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-11-21T12:00:00+03:00"},
+        {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 3,
+         "comment": "", "changed_at": "2026-11-21T13:00:00+03:00"},
+        {"from_status": "in_progress", "to_status": "awaiting_confirmation", "changed_by": 3,
+         "comment": "", "changed_at": "2026-11-21T15:00:00+03:00"},
+        {"from_status": "awaiting_confirmation", "to_status": "completed", "changed_by": 1,
+         "comment": "", "changed_at": "2026-11-21T16:00:00+03:00"},
+    ],
+}

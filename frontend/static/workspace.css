@@ -165,6 +165,22 @@
     border-radius: 22px;
 }
 
+.ticket-card-link {
+    display: block;
+    color: inherit;
+    border-radius: 22px;
+    text-decoration: none;
+}
+
+.ticket-card-link:hover .ticket-card {
+    box-shadow: 0 0 0 1px #8A3428;
+}
+
+.ticket-card-link:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
 .ticket-card-main {
     min-width: 0;
     overflow-wrap: anywhere;

@@ -1,0 +1,76 @@
+{% extends "app_base.html" %}
+
+{% block title %}Заявка №{{ ticket.id }} — {{ status_label }}{% endblock %}
+{% block workspace_card_modifier %} workspace-card--ticket-detail{% endblock %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='ticket-detail.css') }}">
+{% endblock %}
+
+{% block page_content %}
+            <a class="ticket-detail-back" href="{{ back_url }}"><span aria-hidden="true">←</span><span class="ticket-detail-back-label">Мои заявки</span></a>
+
+            <div class="ticket-detail-heading">
+                <div class="ticket-detail-heading-main">
+                    <h1 class="workspace-title" id="page-title"><span class="ticket-detail-number">№{{ ticket.id }}</span> {{ ticket.title or 'Заявка без названия' }}</h1>
+                    <p class="ticket-detail-created">Создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
+                </div>
+                <span class="ticket-detail-status">{{ status_label }}</span>
+            </div>
+
+            <div class="ticket-detail-body">
+                <dl class="ticket-detail-info">
+                    <div class="ticket-detail-field ticket-detail-field--wide">
+                        <dt>Место</dt>
+                        <dd>Общежитие №{{ ticket.dormitory_number }}, блок {{ ticket.block_number }}{% if ticket.room_letter %}, комната {{ ticket.room_letter | upper }}{% endif %}</dd>
+                    </div>
+                    <div class="ticket-detail-field">
+                        <dt>Специальность исполнителя</dt>
+                        <dd>{{ position_label }}</dd>
+                    </div>
+                    {% if ticket.location_description %}
+                    <div class="ticket-detail-field">
+                        <dt>Уточнение места</dt>
+                        <dd>{{ ticket.location_description }}</dd>
+                    </div>
+                    {% endif %}
+                    <div class="ticket-detail-field ticket-detail-field--wide">
+                        <dt>Описание проблемы</dt>
+                        <dd class="ticket-detail-description">{{ ticket.description }}</dd>
+                    </div>
+                </dl>
+
+                <aside class="ticket-detail-assignee" aria-labelledby="assignee-title">
+                    <h2 id="assignee-title">Исполнитель</h2>
+                    <p>{{ ticket.assignee_name if ticket.assignee_id and ticket.assignee_name else 'Еще не назначен' }}</p>
+                </aside>
+            </div>
+
+            <section class="ticket-detail-history" aria-labelledby="history-title">
+                <h2 id="history-title">История заявки</h2>
+                {% if history %}
+                <ol class="ticket-history-list">
+                    {% for event in history %}
+                    <li class="ticket-history-event">
+                        <time datetime="{{ event.changed_at }}">{{ event.changed_at | ticket_datetime }}</time>
+                        <div class="ticket-history-event-content">
+                            <p>
+                                {% if not event.from_status %}
+                                Заявка создана.
+                                {% elif event.to_status == 'in_progress' and event.changed_by == ticket.assignee_id and ticket.assignee_name %}
+                                {{ ticket.assignee_name }} — заявка принята в работу.
+                                {% else %}
+                                {{ history_labels.get(event.to_status, 'Статус заявки изменен.') }}
+                                {% endif %}
+                            </p>
+                            {% if event.comment %}<p class="ticket-history-comment">Комментарий: {{ event.comment }}</p>{% endif %}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% else %}
+                <p class="ticket-history-empty">История пока пуста</p>
+                {% endif %}
+            </section>
+{% endblock %}

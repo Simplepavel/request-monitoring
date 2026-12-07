@@ -1,8 +1,15 @@
 from datetime import datetime
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, render_template, request, url_for
 
-from demo_data import DEMO_DORMITORIES, DEMO_POSITIONS, DEMO_TICKET_FORM, DEMO_TICKETS
+from demo_data import (
+    DEMO_DORMITORIES,
+    DEMO_POSITIONS,
+    DEMO_TICKET_ASSIGNEES,
+    DEMO_TICKET_FORM,
+    DEMO_TICKET_HISTORY,
+    DEMO_TICKETS,
+)
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 
 app = Flask(__name__)
@@ -22,10 +29,24 @@ TICKET_FILTERS = {
     "completed": "Завершенные",
 }
 
+TICKET_HISTORY_LABELS = {
+    "pending_review": "Заявка ожидает принятия.",
+    "in_progress": "Заявка принята в работу.",
+    "awaiting_confirmation": "Работа выполнена, ожидается подтверждение жителя.",
+    "completed": "Заявка завершена.",
+    "rejected_by_executor": "Заявка отклонена исполнителем.",
+    "rejected_by_customer": "Заявка возвращена на доработку.",
+}
+
 
 @app.template_filter("ticket_date")
 def ticket_date(value):
     return datetime.fromisoformat(value).strftime("%d.%m.%Y")
+
+
+@app.template_filter("ticket_datetime")
+def ticket_datetime(value):
+    return datetime.fromisoformat(value).strftime("%d.%m.%Y, %H:%M")
 
 
 @app.get("/")
@@ -100,3 +121,32 @@ def new_ticket():
         dormitories=DEMO_DORMITORIES,
         positions=DEMO_POSITIONS,
     ), 400 if errors else 200
+
+
+@app.get("/tickets/<int:ticket_id>")
+def ticket_detail(ticket_id):
+    source = next(
+        (ticket for ticket in DEMO_TICKETS if ticket["id"] == ticket_id),
+        None,
+    )
+    if source is None:
+        abort(404)
+
+    ticket = {**source, **DEMO_TICKET_ASSIGNEES[ticket_id]}
+    position_label = next(
+        (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
+        "Не указана",
+    )
+    selected_filter = request.args.get("filter", "all")
+    if selected_filter not in TICKET_FILTERS:
+        selected_filter = "all"
+
+    return render_template(
+        "ticket_detail.html",
+        ticket=ticket,
+        position_label=position_label,
+        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        history=DEMO_TICKET_HISTORY.get(ticket_id, []),
+        history_labels=TICKET_HISTORY_LABELS,
+        back_url=url_for("my_tickets", filter=selected_filter),
+    )
