@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+{% endblock %}
+
+{% block header_modifier %} site-header--workspace{% endblock %}
+
+{% block header_brand %}
+        <div class="workspace-brand">{{ super() }}</div>
+{% endblock %}
+
+{% block navigation %}
+        <nav class="workspace-nav" aria-label="Основная навигация">
+            <button class="workspace-button workspace-button--primary" type="button" title="Создание заявок пока недоступно" disabled>Создать заявку</button>
+            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('my_tickets') }}" aria-current="page">Мои заявки</a>
+            <button class="workspace-nav-link" type="button" title="Профиль пока недоступен" disabled>Профиль</button>
+        </nav>
+        <button class="workspace-notifications" type="button" aria-label="Уведомления" title="Уведомления пока недоступны" disabled>
+            <span class="workspace-bell" aria-hidden="true"></span>
+        </button>
+{% endblock %}
+
+{% block content %}
+    <main class="workspace-page">
+        <section class="workspace-card" aria-labelledby="page-title">
+            {% block page_content %}{% endblock %}
+        </section>
+    </main>
+{% endblock %}
