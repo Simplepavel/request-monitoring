@@ -1,8 +1,10 @@
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, render_template, request, url_for
 
 from demo_data import (
+    DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_DORMITORIES,
     DEMO_POSITIONS,
     DEMO_TICKET_ASSIGNEES,
@@ -32,7 +34,7 @@ TICKET_FILTERS = {
 TICKET_HISTORY_LABELS = {
     "pending_review": "Заявка ожидает принятия.",
     "in_progress": "Заявка принята в работу.",
-    "awaiting_confirmation": "Работа выполнена, ожидается подтверждение жителя.",
+    "awaiting_confirmation": "Исполнитель завершил работу.",
     "completed": "Заявка завершена.",
     "rejected_by_executor": "Заявка отклонена исполнителем.",
     "rejected_by_customer": "Заявка возвращена на доработку.",
@@ -123,7 +125,7 @@ def new_ticket():
     ), 400 if errors else 200
 
 
-@app.get("/tickets/<int:ticket_id>")
+@app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
 def ticket_detail(ticket_id):
     source = next(
         (ticket for ticket in DEMO_TICKETS if ticket["id"] == ticket_id),
@@ -133,6 +135,51 @@ def ticket_detail(ticket_id):
         abort(404)
 
     ticket = {**source, **DEMO_TICKET_ASSIGNEES[ticket_id]}
+    history = [event.copy() for event in DEMO_TICKET_HISTORY.get(ticket_id, [])]
+    preview_state = None
+    if (
+        request.args.get("state") == "awaiting-confirmation"
+        and ticket_id in DEMO_AWAITING_CONFIRMATION_EVENTS
+    ):
+        preview_state = "awaiting-confirmation"
+        event = DEMO_AWAITING_CONFIRMATION_EVENTS[ticket_id].copy()
+        history.append(event)
+        ticket["status"] = event["to_status"]
+
+    action_notice = ""
+    action_error = ""
+    return_error = ""
+    return_comment = ""
+    response_status = 200
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        return_comment = request.form.get("comment", "").strip()
+        if action not in ("confirm", "return"):
+            action_error = "Неизвестное действие с заявкой"
+            response_status = 400
+        elif ticket["status"] != "awaiting_confirmation":
+            action_error = "Эта заявка сейчас не ожидает подтверждения"
+            response_status = 409
+        elif action == "return" and not return_comment:
+            return_error = "Напишите, что нужно исправить"
+            response_status = 400
+        else:
+            # Меняем только копию для просмотра результата. API и общие примеры не меняются.
+            target_status = "completed" if action == "confirm" else "rejected_by_customer"
+            history.append({
+                "from_status": ticket["status"],
+                "to_status": target_status,
+                "changed_by": 1,
+                "comment": return_comment if action == "return" else "",
+                "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
+            })
+            ticket["status"] = target_status
+            action_notice = (
+                "Выполнение подтверждено."
+                if action == "confirm"
+                else "Заявка возвращена на доработку."
+            )
+
     position_label = next(
         (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
         "Не указана",
@@ -146,7 +193,14 @@ def ticket_detail(ticket_id):
         ticket=ticket,
         position_label=position_label,
         status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
-        history=DEMO_TICKET_HISTORY.get(ticket_id, []),
+        history=history,
         history_labels=TICKET_HISTORY_LABELS,
         back_url=url_for("my_tickets", filter=selected_filter),
-    )
+        detail_url=url_for(
+            "ticket_detail", ticket_id=ticket_id, filter=selected_filter, state=preview_state,
+        ),
+        action_notice=action_notice,
+        action_error=action_error,
+        return_error=return_error,
+        return_comment=return_comment,
+    ), response_status

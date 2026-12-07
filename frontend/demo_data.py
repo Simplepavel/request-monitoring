@@ -121,3 +121,14 @@ DEMO_TICKET_HISTORY = {
          "comment": "", "changed_at": "2026-11-21T16:00:00+03:00"},
     ],
 }
+
+# Отдельный вариант заявки №12 для макета «Ожидает подтверждения».
+DEMO_AWAITING_CONFIRMATION_EVENTS = {
+    12: {
+        "from_status": "in_progress",
+        "to_status": "awaiting_confirmation",
+        "changed_by": 2,
+        "comment": "",
+        "changed_at": "2026-12-07T16:00:00+03:00",
+    },
+}

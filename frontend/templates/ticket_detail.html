@@ -8,6 +8,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='ticket-detail.css') }}">
 {% endblock %}
 
+{% block scripts %}
+    {% if ticket.status == 'awaiting_confirmation' %}
+    <script src="{{ url_for('static', filename='ticket-detail.js') }}" defer></script>
+    {% endif %}
+{% endblock %}
+
 {% block page_content %}
             <a class="ticket-detail-back" href="{{ back_url }}"><span aria-hidden="true">←</span><span class="ticket-detail-back-label">Мои заявки</span></a>
 
@@ -18,6 +24,9 @@
                 </div>
                 <span class="ticket-detail-status">{{ status_label }}</span>
             </div>
+
+            {% if action_notice %}<p class="ticket-action-notice" role="status">{{ action_notice }}</p>{% endif %}
+            {% if action_error %}<p class="ticket-action-notice ticket-action-notice--error" role="alert">{{ action_error }}</p>{% endif %}
 
             <div class="ticket-detail-body">
                 <dl class="ticket-detail-info">
@@ -47,6 +56,18 @@
                 </aside>
             </div>
 
+            {% if ticket.status == 'awaiting_confirmation' %}
+            <section class="ticket-confirmation" aria-labelledby="confirmation-title">
+                <h2 class="visually-hidden" id="confirmation-title">Подтверждение выполнения</h2>
+                <p class="ticket-confirmation-note" id="confirmation-note">Исполнитель завершил работу. Проверьте результат.</p>
+                <form class="ticket-confirmation-actions" action="{{ detail_url }}" method="post" aria-describedby="confirmation-note">
+                    <input type="hidden" name="action" value="confirm">
+                    <button class="workspace-button workspace-button--primary" type="submit">Подтвердить выполнение</button>
+                    <button class="workspace-button ticket-action-secondary" id="return-ticket-button" type="button" aria-haspopup="dialog" aria-controls="return-ticket-dialog">Вернуть на доработку</button>
+                </form>
+            </section>
+            {% endif %}
+
             <section class="ticket-detail-history" aria-labelledby="history-title">
                 <h2 id="history-title">История заявки</h2>
                 {% if history %}
@@ -73,4 +94,22 @@
                 <p class="ticket-history-empty">История пока пуста</p>
                 {% endif %}
             </section>
+
+            {% if ticket.status == 'awaiting_confirmation' %}
+            <dialog class="ticket-return-dialog" id="return-ticket-dialog" aria-labelledby="return-dialog-title" aria-describedby="return-dialog-description"{% if return_error %} data-open-on-load="true"{% endif %}>
+                <h2 id="return-dialog-title">Вернуть заявку на доработку</h2>
+                <p class="ticket-return-description" id="return-dialog-description">Опишите, что нужно исправить. Исполнитель увидит этот комментарий.</p>
+                <form id="return-ticket-form" action="{{ detail_url }}" method="post" novalidate>
+                    <input type="hidden" name="action" value="return">
+                    <label class="ticket-return-label" for="return-comment">Что осталось исправить?</label>
+                    <p class="ticket-return-note" id="return-comment-note">Обязательное поле</p>
+                    <textarea id="return-comment" name="comment" rows="4" placeholder="Например, розетка продолжает искрить" aria-describedby="return-comment-note{% if return_error %} return-comment-error{% endif %}"{% if return_error %} aria-invalid="true"{% endif %} required autofocus>{{ return_comment }}</textarea>
+                    <p class="ticket-return-error" id="return-comment-error"{% if not return_error %} hidden{% endif %}>{{ return_error or 'Напишите, что нужно исправить' }}</p>
+                    <div class="ticket-return-actions">
+                        <button class="workspace-button workspace-button--primary" type="submit">Вернуть заявку</button>
+                        <button class="workspace-button ticket-action-secondary" id="cancel-return-button" type="button">Отмена</button>
+                    </div>
+                </form>
+            </dialog>
+            {% endif %}
 {% endblock %}
