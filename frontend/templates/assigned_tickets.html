@@ -1,0 +1,36 @@
+{% extends "executor_base.html" %}
+
+{% block title %}Принятые заявки{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">Принятые заявки</h1>
+            <p class="executor-intro">Заявки, которые вы приняли в работу. Здесь можно следить за их текущим статусом.</p>
+
+            <nav class="ticket-filters" aria-label="Фильтры принятых заявок">
+                {% for value, label in ticket_filters.items() %}
+                <a
+                    class="ticket-filter{% if selected_filter == value %} ticket-filter--current{% endif %}"
+                    href="{{ url_for('assigned_tickets', filter=value, state=preview_state) }}"
+                    {% if selected_filter == value %}aria-current="true"{% endif %}
+                >{{ label }}</a>
+                {% endfor %}
+            </nav>
+
+            {% if tickets %}
+            {% with show_status=true %}
+            {% include "_executor_ticket_list.html" %}
+            {% endwith %}
+            {% else %}
+            <div class="ticket-empty">
+                {% if not has_tickets %}
+                <h2>У вас пока нет принятых заявок</h2>
+                <p>Выберите заявку в разделе «Доступные заявки»</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('available_tickets') }}">Доступные заявки</a>
+                {% else %}
+                <h2>Заявок с этим статусом пока нет</h2>
+                <p>Выберите другой фильтр или посмотрите все принятые заявки</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('assigned_tickets') }}">Все принятые заявки</a>
+                {% endif %}
+            </div>
+            {% endif %}
+{% endblock %}

@@ -2,8 +2,8 @@
 
 {% block workspace_navigation %}
         <nav class="workspace-nav" aria-label="Навигация исполнителя">
-            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('available_tickets') }}" aria-current="page">Доступные заявки</a>
-            <button class="workspace-nav-link" type="button" title="Раздел появится на следующем этапе" disabled>Принятые заявки</button>
+            <a class="workspace-nav-link{% if request.endpoint == 'available_tickets' %} workspace-nav-link--current{% endif %}" href="{{ url_for('available_tickets') }}"{% if request.endpoint == 'available_tickets' %} aria-current="page"{% endif %}>Доступные заявки</a>
+            <a class="workspace-nav-link{% if request.endpoint == 'assigned_tickets' %} workspace-nav-link--current{% endif %}" href="{{ url_for('assigned_tickets') }}"{% if request.endpoint == 'assigned_tickets' %} aria-current="page"{% endif %}>Принятые заявки</a>
             <a class="workspace-nav-link" href="{{ url_for('my_tickets') }}">Личный кабинет</a>
         </nav>
 {% endblock %}

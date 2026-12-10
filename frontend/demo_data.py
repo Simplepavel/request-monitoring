@@ -120,6 +120,37 @@ DEMO_TICKETS = [
     },
 ]
 
+# Пример GET /tickets/assigned для Ивана Петрова, электрика общежития №10.
+# API возвращает in_progress, awaiting_confirmation и rejected_by_customer,
+# сначала самые старые заявки. Завершенные и отклоненные сюда не входят.
+DEMO_ASSIGNED_TICKETS = [
+    DEMO_TICKETS[0].copy(),
+    {
+        "id": 16,
+        "dormitory_number": 10,
+        "block_number": 208,
+        "room_letter": "б",
+        "location_description": "Над столом",
+        "position_name": "electrician",
+        "title": "Не работает светильник",
+        "description": "Потолочный светильник не включается",
+        "status": "awaiting_confirmation",
+        "created_at": "2026-12-08T10:00:00+03:00",
+    },
+    {
+        "id": 17,
+        "dormitory_number": 10,
+        "block_number": 604,
+        "room_letter": "а",
+        "location_description": "Возле письменного стола",
+        "position_name": "electrician",
+        "title": "Плохо закреплена розетка",
+        "description": "Розетка выдвигается из стены вместе с вилкой",
+        "status": "rejected_by_customer",
+        "created_at": "2026-12-08T12:00:00+03:00",
+    },
+]
+
 # Дополнительные поля GET /tickets/{id} для демонстрации экрана деталей.
 DEMO_TICKET_ASSIGNEES = {
     12: {"assignee_id": 2, "assignee_name": "Иван Петров"},

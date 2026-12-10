@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, render_template, request, url_for
 
 from demo_data import (
+    DEMO_ASSIGNED_TICKETS,
     DEMO_AVAILABLE_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_DORMITORIES,
@@ -31,6 +32,13 @@ TICKET_FILTERS = {
     "all": "Все",
     "active": "Активные",
     "completed": "Завершенные",
+}
+
+ASSIGNED_TICKET_FILTERS = {
+    "all": "Все",
+    "in_progress": "В работе",
+    "awaiting_confirmation": "Ожидают подтверждения",
+    "rejected_by_customer": "На доработку",
 }
 
 TICKET_HISTORY_LABELS = {
@@ -109,6 +117,30 @@ def available_tickets():
     # В API очередь уже ограничена общежитием и специальностью исполнителя.
     tickets = [] if preview_state else DEMO_AVAILABLE_TICKETS
     return render_template("available_tickets.html", tickets=tickets)
+
+
+@app.get("/executor/tickets/assigned")
+def assigned_tickets():
+    selected_filter = request.args.get("filter", "all")
+    if selected_filter not in ASSIGNED_TICKET_FILTERS:
+        selected_filter = "all"
+
+    preview_state = "empty" if request.args.get("state") == "empty" else None
+    # GET /tickets/assigned возвращает только текущие заявки этого исполнителя.
+    tickets = [] if preview_state else DEMO_ASSIGNED_TICKETS
+    has_tickets = bool(tickets)
+    if selected_filter != "all":
+        tickets = [ticket for ticket in tickets if ticket["status"] == selected_filter]
+
+    return render_template(
+        "assigned_tickets.html",
+        tickets=tickets,
+        has_tickets=has_tickets,
+        selected_filter=selected_filter,
+        ticket_filters=ASSIGNED_TICKET_FILTERS,
+        status_labels=TICKET_STATUS_LABELS,
+        preview_state=preview_state,
+    )
 
 
 @app.route("/tickets/new", methods=["GET", "POST"])
