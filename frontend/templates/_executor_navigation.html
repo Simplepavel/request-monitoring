@@ -2,5 +2,5 @@
         <nav class="workspace-nav" aria-label="Навигация исполнителя">
             <a class="workspace-nav-link{% if current_section == 'available' %} workspace-nav-link--current{% endif %}" href="{{ url_for('available_tickets') }}"{% if current_section == 'available' %} aria-current="{{ 'page' if request.endpoint == 'available_tickets' else 'location' }}"{% endif %}>Доступные заявки</a>
             <a class="workspace-nav-link{% if current_section == 'assigned' %} workspace-nav-link--current{% endif %}" href="{{ url_for('assigned_tickets') }}"{% if current_section == 'assigned' %} aria-current="{{ 'page' if request.endpoint == 'assigned_tickets' else 'location' }}"{% endif %}>Принятые заявки</a>
-            <a class="workspace-nav-link" href="{{ url_for('my_tickets') }}">Личный кабинет</a>
+            <a class="workspace-nav-link" href="{{ url_for('profile') }}">Профиль</a>
         </nav>

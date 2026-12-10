@@ -1,0 +1,53 @@
+{% extends "app_base.html" %}
+
+{% block title %}Мой профиль{% endblock %}
+{% block workspace_card_modifier %} workspace-card--profile{% endblock %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
+{% endblock %}
+
+{% block page_content %}
+            <div class="profile-heading">
+                <h1 class="workspace-title" id="page-title">Мой профиль</h1>
+                <form action="{{ url_for('logout') }}" method="post">
+                    <button class="workspace-button profile-logout" type="submit">Выйти</button>
+                </form>
+            </div>
+
+            <dl class="profile-info">
+                <div class="profile-field profile-field--wide">
+                    <dt>Фамилия, имя, отчество</dt>
+                    <dd>{{ full_name }}</dd>
+                </div>
+                <div class="profile-field">
+                    <dt>Электронная почта</dt>
+                    <dd>{{ user.email }}</dd>
+                </div>
+                <div class="profile-field">
+                    <dt>Телефон</dt>
+                    <dd>{{ user.phone }}</dd>
+                </div>
+            </dl>
+
+            <section class="profile-roles" aria-labelledby="roles-title">
+                <h2 id="roles-title">Роли в системе</h2>
+                <ul class="profile-role-list">
+                    {% for role in user.roles %}
+                    <li>{{ role_labels.get(role, 'Неизвестная роль') }}</li>
+                    {% else %}
+                    <li>Роли не назначены</li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <nav class="profile-cabinets" aria-label="Переходы в кабинеты">
+                {% if 'resident' in user.roles %}
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('my_tickets') }}">Мои заявки</a>
+                {% endif %}
+                {% if 'executor' in user.roles %}
+                <a class="workspace-button profile-executor-link" href="{{ url_for('available_tickets') }}">Кабинет исполнителя</a>
+                {% endif %}
+            </nav>
+{% endblock %}

@@ -3,10 +3,11 @@ import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 
 from demo_data import (
     DEMO_AWAITING_CONFIRMATION_EVENTS,
+    DEMO_CURRENT_USER,
     DEMO_DORMITORIES,
     DEMO_EXECUTOR,
     DEMO_POSITIONS,
@@ -27,6 +28,13 @@ from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 app = Flask(__name__)
 # Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+
+USER_ROLE_LABELS = {
+    "resident": "Житель",
+    "executor": "Исполнитель",
+    "admin": "Администратор",
+    "super_admin": "Суперадминистратор",
+}
 
 TICKET_STATUS_LABELS = {
     "pending_review": "Ожидает принятия",
@@ -91,6 +99,29 @@ def register():
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "request-monitoring-frontend"}
+
+
+@app.get("/profile")
+def profile():
+    full_name = " ".join(
+        DEMO_CURRENT_USER[name] for name in ("last_name", "first_name", "middle_name")
+        if DEMO_CURRENT_USER[name]
+    )
+    return render_template(
+        "profile.html",
+        user=DEMO_CURRENT_USER,
+        full_name=full_name,
+        role_labels=USER_ROLE_LABELS,
+    )
+
+
+@app.post("/logout")
+def logout():
+    preview_id = session.get("executor_preview_id")
+    if preview_id:
+        app.extensions.get("executor_previews", {}).pop(preview_id, None)
+    session.clear()
+    return redirect(url_for("login"), code=303)
 
 
 @app.get("/tickets/my")
@@ -332,7 +363,7 @@ def ticket_detail(ticket_id):
             history.append({
                 "from_status": ticket["status"],
                 "to_status": target_status,
-                "changed_by": 1,
+                "changed_by": DEMO_CURRENT_USER["user_id"],
                 "comment": return_comment if action == "return" else "",
                 "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
             })
@@ -452,7 +483,7 @@ def edit_ticket(ticket_id):
             history.append({
                 "from_status": "rejected_by_executor",
                 "to_status": "pending_review",
-                "changed_by": 1,
+                "changed_by": DEMO_CURRENT_USER["user_id"],
                 "comment": "",
                 "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
             })

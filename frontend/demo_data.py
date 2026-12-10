@@ -20,9 +20,21 @@ DEMO_POSITIONS = [
     {"id": 3, "name": "locksmith", "label": "Слесарь"},
 ]
 
-DEMO_EXECUTOR = {
+# Поля совпадают с GET /auth/me. У одного пользователя может быть несколько ролей.
+DEMO_CURRENT_USER = {
     "user_id": 2,
-    "name": "Иван Петров",
+    "last_name": "Петров",
+    "first_name": "Иван",
+    "middle_name": "",
+    "phone": "+7 (900) 123-45-67",
+    "email": "ivan.petrov@example.com",
+    "roles": ["resident", "executor"],
+    "account_active": True,
+}
+
+DEMO_EXECUTOR = {
+    "user_id": DEMO_CURRENT_USER["user_id"],
+    "name": f"{DEMO_CURRENT_USER['first_name']} {DEMO_CURRENT_USER['last_name']}",
     "dormitory_number": 10,
     "position_name": "electrician",
 }
@@ -169,17 +181,17 @@ DEMO_TICKET_ASSIGNEES = {
 # Поля событий совпадают с GET /tickets/{id}/history.
 DEMO_TICKET_HISTORY = {
     12: [
-        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+        {"from_status": "", "to_status": "pending_review", "changed_by": DEMO_CURRENT_USER["user_id"],
          "comment": "", "changed_at": "2026-12-07T10:00:00+03:00"},
         {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 2,
          "comment": "", "changed_at": "2026-12-07T10:20:00+03:00"},
     ],
     11: [
-        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+        {"from_status": "", "to_status": "pending_review", "changed_by": DEMO_CURRENT_USER["user_id"],
          "comment": "", "changed_at": "2026-12-06T14:00:00+03:00"},
     ],
     10: [
-        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+        {"from_status": "", "to_status": "pending_review", "changed_by": DEMO_CURRENT_USER["user_id"],
          "comment": "", "changed_at": "2026-12-01T09:00:00+03:00"},
         {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 4,
          "comment": "", "changed_at": "2026-12-01T10:00:00+03:00"},
@@ -187,13 +199,13 @@ DEMO_TICKET_HISTORY = {
          "comment": "", "changed_at": "2026-12-07T16:00:00+03:00"},
     ],
     9: [
-        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+        {"from_status": "", "to_status": "pending_review", "changed_by": DEMO_CURRENT_USER["user_id"],
          "comment": "", "changed_at": "2026-11-21T12:00:00+03:00"},
         {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 3,
          "comment": "", "changed_at": "2026-11-21T13:00:00+03:00"},
         {"from_status": "in_progress", "to_status": "awaiting_confirmation", "changed_by": 3,
          "comment": "", "changed_at": "2026-11-21T15:00:00+03:00"},
-        {"from_status": "awaiting_confirmation", "to_status": "completed", "changed_by": 1,
+        {"from_status": "awaiting_confirmation", "to_status": "completed", "changed_by": DEMO_CURRENT_USER["user_id"],
          "comment": "", "changed_at": "2026-11-21T16:00:00+03:00"},
     ],
 }
