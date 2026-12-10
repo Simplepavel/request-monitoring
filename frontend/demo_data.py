@@ -20,6 +20,44 @@ DEMO_POSITIONS = [
     {"id": 3, "name": "locksmith", "label": "Слесарь"},
 ]
 
+# Пример ответа GET /tickets/available для электрика общежития №10.
+# В очереди только свободные заявки pending_review, сначала самые старые.
+DEMO_AVAILABLE_TICKETS = [
+    {
+        "id": 13,
+        "dormitory_number": 10,
+        "block_number": 405,
+        "room_letter": "",
+        "location_description": "Ванная",
+        "position_name": "electrician",
+        "title": "Не горит свет в ванной",
+        "description": "При включении света лампа не загорается",
+        "created_at": "2026-12-07T11:00:00+03:00",
+    },
+    {
+        "id": 14,
+        "dormitory_number": 10,
+        "block_number": 307,
+        "room_letter": "б",
+        "location_description": "У входа в комнату",
+        "position_name": "electrician",
+        "title": "Искрит выключатель",
+        "description": "При нажатии выключателя слышен треск",
+        "created_at": "2026-12-07T12:10:00+03:00",
+    },
+    {
+        "id": 15,
+        "dormitory_number": 10,
+        "block_number": 512,
+        "room_letter": "",
+        "location_description": "Коридор блока",
+        "position_name": "electrician",
+        "title": "Не работает освещение в коридоре",
+        "description": "Не включаются потолочные светильники",
+        "created_at": "2026-12-07T15:00:00+03:00",
+    },
+]
+
 DEMO_TICKET_FORM = {
     "title": "Не работает розетка",
     "dormitory_id": "1",

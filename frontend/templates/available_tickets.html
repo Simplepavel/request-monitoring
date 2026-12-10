@@ -1,0 +1,37 @@
+{% extends "executor_base.html" %}
+
+{% block title %}Доступные заявки{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">Доступные заявки</h1>
+            <p class="executor-intro">Здесь собраны заявки вашего общежития по вашей специальности. Сначала показаны самые старые.</p>
+
+            {% if tickets %}
+            <ul class="ticket-list">
+                {% for ticket in tickets %}
+                <li>
+                    <article class="ticket-card ticket-card--available" aria-labelledby="ticket-{{ ticket.id }}-title">
+                        <div class="ticket-card-main">
+                            <h2 class="ticket-card-title" id="ticket-{{ ticket.id }}-title">
+                                <span class="ticket-number">№{{ ticket.id }}</span>
+                                <span>{{ ticket.title or 'Заявка без названия' }}</span>
+                            </h2>
+                            <p class="ticket-location">Общежитие №{{ ticket.dormitory_number }}, блок {{ ticket.block_number }}{% if ticket.room_letter %}, комната {{ ticket.room_letter | upper }}{% endif %}</p>
+                            <p class="ticket-queue-description">{{ ticket.description }}</p>
+                            {% if ticket.location_description %}<p class="ticket-queue-location">Место: {{ ticket.location_description }}</p>{% endif %}
+                        </div>
+                        <div class="ticket-card-meta">
+                            <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
+                        </div>
+                    </article>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="ticket-empty">
+                <h2>Пока нет доступных заявок</h2>
+                <p>Новые заявки вашего общежития по вашей специальности появятся здесь</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('available_tickets') }}">Обновить список</a>
+            </div>
+            {% endif %}
+{% endblock %}

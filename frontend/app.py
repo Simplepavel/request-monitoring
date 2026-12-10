@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, render_template, request, url_for
 
 from demo_data import (
+    DEMO_AVAILABLE_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_DORMITORIES,
     DEMO_POSITIONS,
@@ -100,6 +101,14 @@ def my_tickets():
         status_labels=TICKET_STATUS_LABELS,
         preview_state=preview_state,
     )
+
+
+@app.get("/executor/tickets/available")
+def available_tickets():
+    preview_state = "empty" if request.args.get("state") == "empty" else None
+    # В API очередь уже ограничена общежитием и специальностью исполнителя.
+    tickets = [] if preview_state else DEMO_AVAILABLE_TICKETS
+    return render_template("available_tickets.html", tickets=tickets)
 
 
 @app.route("/tickets/new", methods=["GET", "POST"])

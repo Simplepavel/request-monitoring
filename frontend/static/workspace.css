@@ -113,6 +113,27 @@
     line-height: 1.2;
 }
 
+.executor-intro {
+    max-width: 660px;
+    margin: 0 0 32px;
+    color: #60666F;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.ticket-queue-description,
+.ticket-queue-location {
+    margin: 12px 0 0;
+    font-size: 20px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+}
+
+.ticket-queue-location {
+    margin-top: 6px;
+    color: #60666F;
+}
+
 .ticket-rejection {
     margin-top: 32px;
     padding: 20px 24px;
@@ -197,6 +218,10 @@
     padding: 20px 34px;
     background-color: #EBEBEB;
     border-radius: 22px;
+}
+
+.ticket-card--available {
+    align-items: start;
 }
 
 .ticket-card-link {
