@@ -1,0 +1,69 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Заявки общежития{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">Заявки общежития</h1>
+            <p class="executor-intro">Общежитие №{{ dormitory_number }}. Здесь собраны заявки по всем специальностям, сначала новые.</p>
+
+            <form class="admin-filters" action="{{ url_for('admin_tickets') }}" method="get" aria-label="Фильтры заявок">
+                {% if preview_state %}<input type="hidden" name="state" value="{{ preview_state }}">{% endif %}
+                <div class="admin-filter-field">
+                    <label for="admin-status">Статус</label>
+                    <select id="admin-status" name="status">
+                        <option value="all"{% if selected_status == 'all' %} selected{% endif %}>Все статусы</option>
+                        {% for value, label in status_labels.items() %}
+                        <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-filter-field">
+                    <label for="admin-position">Специальность</label>
+                    <select id="admin-position" name="position">
+                        <option value="all"{% if selected_position == 'all' %} selected{% endif %}>Все специальности</option>
+                        {% for position in positions %}
+                        <option value="{{ position.name }}"{% if selected_position == position.name %} selected{% endif %}>{{ position.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="workspace-button workspace-button--primary" type="submit">Показать</button>
+                <a class="workspace-button admin-reset-link" href="{{ url_for('admin_tickets', state=preview_state) }}">Сбросить</a>
+            </form>
+
+            {% if tickets %}
+            <ul class="ticket-list">
+                {% for ticket in tickets %}
+                <li>
+                    <a class="ticket-card-link" href="{{ url_for('admin_ticket_detail', ticket_id=ticket.id, status=selected_status, position=selected_position, state=preview_state) }}" aria-labelledby="ticket-{{ ticket.id }}-title">
+                        <article class="ticket-card admin-ticket-card" aria-labelledby="ticket-{{ ticket.id }}-title">
+                            <div class="ticket-card-main">
+                                <h2 class="ticket-card-title" id="ticket-{{ ticket.id }}-title">
+                                    <span class="ticket-number">№{{ ticket.id }}</span>
+                                    <span>{{ ticket.title or 'Заявка без названия' }}</span>
+                                </h2>
+                                <p class="ticket-location">Блок {{ ticket.block_number }}{% if ticket.room_letter %}, комната {{ ticket.room_letter | upper }}{% endif %} · {{ position_labels.get(ticket.position_name, 'Не указана') }}</p>
+                                <p class="admin-ticket-person">Автор: {{ ticket.author_name }}</p>
+                                <p class="admin-ticket-person">Исполнитель: {{ ticket.assignee_name or 'Еще не назначен' }}</p>
+                            </div>
+                            <div class="ticket-card-meta">
+                                <span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>
+                                <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
+                            </div>
+                        </article>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="ticket-empty">
+                {% if not has_tickets %}
+                <h2>В общежитии пока нет заявок</h2>
+                <p>Новые заявки жильцов появятся здесь</p>
+                {% else %}
+                <h2>Заявки не найдены</h2>
+                <p>Попробуйте изменить фильтры</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_tickets') }}">Сбросить фильтры</a>
+                {% endif %}
+            </div>
+            {% endif %}
+{% endblock %}

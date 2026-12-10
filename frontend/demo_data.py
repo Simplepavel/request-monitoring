@@ -28,7 +28,7 @@ DEMO_CURRENT_USER = {
     "middle_name": "",
     "phone": "+7 (900) 123-45-67",
     "email": "ivan.petrov@example.com",
-    "roles": ["resident", "executor"],
+    "roles": ["resident", "executor", "admin"],
     "account_active": True,
 }
 
@@ -38,6 +38,42 @@ DEMO_EXECUTOR = {
     "dormitory_number": 10,
     "position_name": "electrician",
 }
+
+DEMO_ADMIN = {
+    "user_id": DEMO_CURRENT_USER["user_id"],
+    "dormitory_number": 10,
+}
+
+# Дополнительные примеры GET /admin/tickets для общежития №10.
+DEMO_ADMIN_TICKETS = [
+    {
+        "id": 18, "dormitory_number": 10, "block_number": 308,
+        "room_letter": "", "location_description": "Кухня",
+        "position_name": "plumber", "title": "Протекает кран",
+        "description": "Из-под крана течет вода", "status": "pending_review",
+        "author_name": "Новикова Мария", "author_email": "maria.novikova@example.com",
+        "assignee_name": "", "assignee_email": "",
+        "created_at": "2026-12-08T13:00:00+03:00",
+    },
+    {
+        "id": 19, "dormitory_number": 10, "block_number": 402,
+        "room_letter": "а", "location_description": "Вход в комнату",
+        "position_name": "locksmith", "title": "Сломана дверная ручка",
+        "description": "Дверная ручка не поворачивается", "status": "completed",
+        "author_name": "Новикова Мария", "author_email": "maria.novikova@example.com",
+        "assignee_name": "Соколов Михаил", "assignee_email": "mikhail.sokolov@example.com",
+        "created_at": "2026-12-08T14:00:00+03:00",
+    },
+    {
+        "id": 20, "dormitory_number": 10, "block_number": 506,
+        "room_letter": "б", "location_description": "Над столом",
+        "position_name": "electrician", "title": "Поврежден кабель светильника",
+        "description": "Светильник включается с перебоями", "status": "rejected_by_executor",
+        "author_name": "Новикова Мария", "author_email": "maria.novikova@example.com",
+        "assignee_name": "Орлов Павел", "assignee_email": "pavel.orlov@example.com",
+        "created_at": "2026-12-09T09:00:00+03:00",
+    },
+]
 
 # Пример ответа GET /tickets/available для электрика общежития №10.
 # В очереди только свободные заявки pending_review, сначала самые старые.

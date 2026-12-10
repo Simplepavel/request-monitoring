@@ -50,10 +50,12 @@
                     </div>
                 </dl>
 
+                {% block ticket_sidebar %}
                 <aside class="ticket-detail-assignee" aria-labelledby="assignee-title">
                     <h2 id="assignee-title">Исполнитель</h2>
                     <p>{{ ticket.assignee_name if ticket.assignee_id and ticket.assignee_name else 'Еще не назначен' }}</p>
                 </aside>
+                {% endblock %}
             </div>
 
             {% block ticket_actions %}

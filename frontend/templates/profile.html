@@ -49,5 +49,8 @@
                 {% if 'executor' in user.roles %}
                 <a class="workspace-button profile-executor-link" href="{{ url_for('available_tickets') }}">Кабинет исполнителя</a>
                 {% endif %}
+                {% if 'admin' in user.roles %}
+                <a class="workspace-button profile-executor-link" href="{{ url_for('admin_tickets') }}">Кабинет администратора</a>
+                {% endif %}
             </nav>
 {% endblock %}

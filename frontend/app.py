@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 
 from demo_data import (
+    DEMO_ADMIN,
+    DEMO_ADMIN_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_CURRENT_USER,
     DEMO_DORMITORIES,
@@ -122,6 +124,86 @@ def logout():
         app.extensions.get("executor_previews", {}).pop(preview_id, None)
     session.clear()
     return redirect(url_for("login"), code=303)
+
+
+def _admin_filter_values():
+    selected_status = request.args.get("status", "all")
+    if selected_status not in TICKET_STATUS_LABELS:
+        selected_status = "all"
+    selected_position = request.args.get("position", "all")
+    if selected_position not in {position["name"] for position in DEMO_POSITIONS}:
+        selected_position = "all"
+    return selected_status, selected_position
+
+
+def _admin_demo_tickets():
+    # Отражаем действия из кабинета исполнителя в этой же демонстрационной сессии.
+    tickets = [ticket.copy() for ticket in DEMO_ADMIN_TICKETS]
+    fields = (
+        "id", "dormitory_number", "block_number", "room_letter", "location_description",
+        "position_name", "title", "description", "status", "created_at",
+    )
+    for record in load_executor_preview().values():
+        source = record["ticket"]
+        own_ticket = source["id"] == 12
+        tickets.append({
+            **{name: source[name] for name in fields},
+            "author_name": (
+                f"{DEMO_CURRENT_USER['last_name']} {DEMO_CURRENT_USER['first_name']}"
+                if own_ticket else "Новикова Мария"
+            ),
+            "author_email": DEMO_CURRENT_USER["email"] if own_ticket else "maria.novikova@example.com",
+            "assignee_name": source["assignee_name"],
+            "assignee_email": DEMO_CURRENT_USER["email"] if source["assignee_id"] else "",
+        })
+    tickets = [ticket for ticket in tickets if ticket["dormitory_number"] == DEMO_ADMIN["dormitory_number"]]
+    tickets.sort(key=lambda ticket: (datetime.fromisoformat(ticket["created_at"]), ticket["id"]), reverse=True)
+    return tickets
+
+
+@app.get("/admin/tickets")
+def admin_tickets():
+    selected_status, selected_position = _admin_filter_values()
+    preview_state = "empty" if request.args.get("state") == "empty" else None
+    tickets = [] if preview_state else _admin_demo_tickets()
+    has_tickets = bool(tickets)
+    if selected_status != "all":
+        tickets = [ticket for ticket in tickets if ticket["status"] == selected_status]
+    if selected_position != "all":
+        tickets = [ticket for ticket in tickets if ticket["position_name"] == selected_position]
+    return render_template(
+        "admin_tickets.html",
+        tickets=tickets,
+        has_tickets=has_tickets,
+        dormitory_number=DEMO_ADMIN["dormitory_number"],
+        selected_status=selected_status,
+        selected_position=selected_position,
+        preview_state=preview_state,
+        status_labels=TICKET_STATUS_LABELS,
+        positions=DEMO_POSITIONS,
+        position_labels={position["name"]: position["label"] for position in DEMO_POSITIONS},
+    )
+
+
+@app.get("/admin/tickets/<int:ticket_id>")
+def admin_ticket_detail(ticket_id):
+    ticket = next((ticket for ticket in _admin_demo_tickets() if ticket["id"] == ticket_id), None)
+    if ticket is None:
+        abort(404)
+    selected_status, selected_position = _admin_filter_values()
+    preview_state = "empty" if request.args.get("state") == "empty" else None
+    return render_template(
+        "admin_ticket_detail.html",
+        ticket=ticket,
+        back_url=url_for("admin_tickets", status=selected_status, position=selected_position, state=preview_state),
+        position_label=next(
+            (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
+            "Не указана",
+        ),
+        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        action_notice="",
+        action_error="",
+    )
 
 
 @app.get("/tickets/my")
