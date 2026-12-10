@@ -15,7 +15,7 @@
 {% endblock %}
 
 {% block page_content %}
-            <a class="ticket-detail-back" href="{{ back_url }}"><span aria-hidden="true">←</span><span class="ticket-detail-back-label">Мои заявки</span></a>
+            <a class="ticket-detail-back" href="{{ back_url }}"><span aria-hidden="true">←</span><span class="ticket-detail-back-label">{% block ticket_back_label %}Мои заявки{% endblock %}</span></a>
 
             <div class="ticket-detail-heading">
                 <div class="ticket-detail-heading-main">
@@ -56,6 +56,7 @@
                 </aside>
             </div>
 
+            {% block ticket_actions %}
             {% if ticket.status == 'rejected_by_executor' %}
             {% include "_ticket_rejection.html" %}
             {% endif %}
@@ -71,7 +72,9 @@
                 </form>
             </section>
             {% endif %}
+            {% endblock %}
 
+            {% block ticket_history %}
             <section class="ticket-detail-history" aria-labelledby="history-title">
                 <h2 id="history-title">История заявки</h2>
                 {% if history %}
@@ -83,6 +86,8 @@
                             <p>
                                 {% if not event.from_status %}
                                 Заявка создана.
+                                {% elif event.from_status == 'rejected_by_customer' and event.to_status == 'in_progress' %}
+                                Работа по заявке возобновлена.
                                 {% elif event.to_status == 'in_progress' and event.changed_by in history_actor_names %}
                                 {{ history_actor_names[event.changed_by] }} — заявка принята в работу.
                                 {% elif event.from_status == 'rejected_by_executor' and event.to_status == 'pending_review' %}
@@ -100,9 +105,11 @@
                 <p class="ticket-history-empty">История пока пуста</p>
                 {% endif %}
             </section>
+            {% endblock %}
 
+            {% block ticket_dialogs %}
             {% if ticket.status == 'awaiting_confirmation' %}
-            <dialog class="ticket-return-dialog" id="return-ticket-dialog" aria-labelledby="return-dialog-title" aria-describedby="return-dialog-description"{% if return_error %} data-open-on-load="true"{% endif %}>
+            <dialog class="ticket-return-dialog" id="return-ticket-dialog" data-ticket-comment-dialog data-trigger="return-ticket-button" aria-labelledby="return-dialog-title" aria-describedby="return-dialog-description"{% if return_error %} data-open-on-load="true"{% endif %}>
                 <h2 id="return-dialog-title">Вернуть заявку на доработку</h2>
                 <p class="ticket-return-description" id="return-dialog-description">Опишите, что нужно исправить. Исполнитель увидит этот комментарий.</p>
                 <form id="return-ticket-form" action="{{ detail_url }}" method="post" novalidate>
@@ -110,12 +117,13 @@
                     <label class="ticket-return-label" for="return-comment">Что осталось исправить?</label>
                     <p class="ticket-return-note" id="return-comment-note">Обязательное поле</p>
                     <textarea id="return-comment" name="comment" rows="4" placeholder="Например, розетка продолжает искрить" aria-describedby="return-comment-note{% if return_error %} return-comment-error{% endif %}"{% if return_error %} aria-invalid="true"{% endif %} required autofocus>{{ return_comment }}</textarea>
-                    <p class="ticket-return-error" id="return-comment-error"{% if not return_error %} hidden{% endif %}>{{ return_error or 'Напишите, что нужно исправить' }}</p>
+                    <p class="ticket-return-error" id="return-comment-error" data-dialog-error{% if not return_error %} hidden{% endif %}>{{ return_error or 'Напишите, что нужно исправить' }}</p>
                     <div class="ticket-return-actions">
                         <button class="workspace-button workspace-button--primary" type="submit">Вернуть заявку</button>
-                        <button class="workspace-button ticket-action-secondary" id="cancel-return-button" type="button">Отмена</button>
+                        <button class="workspace-button ticket-action-secondary" id="cancel-return-button" data-dialog-cancel type="button">Отмена</button>
                     </div>
                 </form>
             </dialog>
             {% endif %}
+            {% endblock %}
 {% endblock %}

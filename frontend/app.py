@@ -1,13 +1,14 @@
+import os
+import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, render_template, request, url_for
+from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, url_for
 
 from demo_data import (
-    DEMO_ASSIGNED_TICKETS,
-    DEMO_AVAILABLE_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_DORMITORIES,
+    DEMO_EXECUTOR,
     DEMO_POSITIONS,
     DEMO_REJECTED_BY_EXECUTOR_EVENTS,
     DEMO_TICKET_ASSIGNEES,
@@ -15,9 +16,17 @@ from demo_data import (
     DEMO_TICKET_HISTORY,
     DEMO_TICKETS,
 )
+from executor_preview import (
+    EXECUTOR_TRANSITIONS,
+    can_executor_act,
+    load_executor_preview,
+    save_executor_preview,
+)
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 
 app = Flask(__name__)
+# Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 
 TICKET_STATUS_LABELS = {
     "pending_review": "Ожидает принятия",
@@ -115,8 +124,10 @@ def my_tickets():
 def available_tickets():
     preview_state = "empty" if request.args.get("state") == "empty" else None
     # В API очередь уже ограничена общежитием и специальностью исполнителя.
-    tickets = [] if preview_state else DEMO_AVAILABLE_TICKETS
-    return render_template("available_tickets.html", tickets=tickets)
+    tickets = [record["ticket"] for record in load_executor_preview().values()
+               if can_executor_act(record["ticket"], "accept")]
+    tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
+    return render_template("available_tickets.html", tickets=[] if preview_state else tickets)
 
 
 @app.get("/executor/tickets/assigned")
@@ -127,7 +138,12 @@ def assigned_tickets():
 
     preview_state = "empty" if request.args.get("state") == "empty" else None
     # GET /tickets/assigned возвращает только текущие заявки этого исполнителя.
-    tickets = [] if preview_state else DEMO_ASSIGNED_TICKETS
+    tickets = [record["ticket"] for record in load_executor_preview().values()
+               if record["ticket"]["assignee_id"] == DEMO_EXECUTOR["user_id"]
+               and record["ticket"]["status"] in ASSIGNED_TICKET_FILTERS]
+    tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
+    if preview_state:
+        tickets = []
     has_tickets = bool(tickets)
     if selected_filter != "all":
         tickets = [ticket for ticket in tickets if ticket["status"] == selected_filter]
@@ -141,6 +157,98 @@ def assigned_tickets():
         status_labels=TICKET_STATUS_LABELS,
         preview_state=preview_state,
     )
+
+
+@app.route("/executor/tickets/<int:ticket_id>", methods=["GET", "POST"])
+def executor_ticket_detail(ticket_id):
+    records = load_executor_preview()
+    record = records.get(ticket_id)
+    if record is None:
+        abort(404)
+    ticket, history = record["ticket"], record["history"]
+    if not (can_executor_act(ticket, "accept")
+            or ticket["assignee_id"] == DEMO_EXECUTOR["user_id"]):
+        abort(404)
+
+    section = request.args.get("section")
+    if section not in ("available", "assigned"):
+        section = "available" if ticket["status"] == "pending_review" else "assigned"
+    selected_filter = request.args.get("filter", "all")
+    if selected_filter not in ASSIGNED_TICKET_FILTERS:
+        selected_filter = "all"
+    navigation = {"ticket_id": ticket_id, "section": section, "filter": selected_filter}
+    action_error = ""
+    reject_error = ""
+    reject_comment = ""
+    response_status = 200
+
+    if request.method == "POST":
+        request.max_content_length = 1 << 20
+        action = request.form.get("action", "")
+        reject_comment = request.form.get("comment", "").strip()
+        if action not in EXECUTOR_TRANSITIONS:
+            action_error, response_status = "Неизвестное действие с заявкой", 400
+        elif action == "reject" and not reject_comment:
+            if can_executor_act(ticket, "reject"):
+                reject_error = "Укажите причину отклонения"
+            else:
+                action_error = "Укажите причину отклонения"
+            response_status = 400
+        elif not can_executor_act(ticket, action):
+            action_error, response_status = "Это действие сейчас недоступно для заявки", 409
+        else:
+            changed_at = datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds")
+            target_status = EXECUTOR_TRANSITIONS[action][1]
+            history.append({
+                "from_status": ticket["status"], "to_status": target_status,
+                "changed_by": DEMO_EXECUTOR["user_id"],
+                "comment": reject_comment if action == "reject" else "",
+                "changed_at": changed_at,
+            })
+            ticket["status"] = target_status
+            ticket["finished_at"] = changed_at if action == "complete" else None
+            if action == "accept":
+                ticket.update(assignee_id=DEMO_EXECUTOR["user_id"], assignee_name=DEMO_EXECUTOR["name"])
+                navigation.update(section="assigned", filter="all")
+            save_executor_preview(records)
+            notices = {
+                "accept": "Заявка принята в работу.",
+                "complete": "Работа завершена. Заявка ожидает подтверждения жителя.",
+                "reject": "Заявка отклонена. Причина передана жителю.",
+                "resume": "Работа по заявке возобновлена.",
+            }
+            flash(notices[action], f"executor-ticket-{ticket_id}")
+            return redirect(url_for("executor_ticket_detail", **navigation), code=303)
+
+    position_label = next(
+        (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
+        "Не указана",
+    )
+    return render_template(
+        "executor_ticket_detail.html",
+        ticket=ticket,
+        executor=DEMO_EXECUTOR,
+        executor_section=section,
+        back_label="Доступные заявки" if section == "available" else "Принятые заявки",
+        back_url=(url_for("available_tickets") if section == "available"
+                  else url_for("assigned_tickets", filter=selected_filter)),
+        detail_url=url_for("executor_ticket_detail", **navigation),
+        position_label=position_label,
+        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        history=history,
+        history_labels=TICKET_HISTORY_LABELS,
+        history_actor_names={DEMO_EXECUTOR["user_id"]: DEMO_EXECUTOR["name"]},
+        rejection_reason=_rejection_reason(history) if ticket["status"] == "rejected_by_executor" else "",
+        rework_comment=next(
+            (event["comment"] for event in reversed(history)
+             if event["to_status"] == "rejected_by_customer" and event["comment"]), "",
+        ),
+        edit_url=None,
+        action_notice=" ".join(get_flashed_messages(category_filter=[f"executor-ticket-{ticket_id}"])),
+        action_error=action_error,
+        reject_error=reject_error,
+        reject_comment=reject_comment,
+    ), response_status
 
 
 @app.route("/tickets/new", methods=["GET", "POST"])

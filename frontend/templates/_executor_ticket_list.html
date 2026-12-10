@@ -1,6 +1,7 @@
             <ul class="ticket-list">
                 {% for ticket in tickets %}
                 <li>
+                    <a class="ticket-card-link" href="{{ url_for('executor_ticket_detail', ticket_id=ticket.id, section='assigned' if show_status else 'available', filter=selected_filter | default('all')) }}" aria-labelledby="ticket-{{ ticket.id }}-title">
                     <article class="ticket-card ticket-card--executor" aria-labelledby="ticket-{{ ticket.id }}-title">
                         <div class="ticket-card-main">
                             <h2 class="ticket-card-title" id="ticket-{{ ticket.id }}-title">
@@ -16,6 +17,7 @@
                             <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
                         </div>
                     </article>
+                    </a>
                 </li>
                 {% endfor %}
             </ul>

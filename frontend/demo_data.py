@@ -20,6 +20,13 @@ DEMO_POSITIONS = [
     {"id": 3, "name": "locksmith", "label": "Слесарь"},
 ]
 
+DEMO_EXECUTOR = {
+    "user_id": 2,
+    "name": "Иван Петров",
+    "dormitory_number": 10,
+    "position_name": "electrician",
+}
+
 # Пример ответа GET /tickets/available для электрика общежития №10.
 # В очереди только свободные заявки pending_review, сначала самые старые.
 DEMO_AVAILABLE_TICKETS = [
@@ -188,6 +195,29 @@ DEMO_TICKET_HISTORY = {
          "comment": "", "changed_at": "2026-11-21T15:00:00+03:00"},
         {"from_status": "awaiting_confirmation", "to_status": "completed", "changed_by": 1,
          "comment": "", "changed_at": "2026-11-21T16:00:00+03:00"},
+    ],
+}
+
+# История дополнительных заявок из кабинета исполнителя.
+DEMO_EXECUTOR_HISTORY = {
+    16: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-12-08T10:00:00+03:00"},
+        {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 2,
+         "comment": "", "changed_at": "2026-12-08T10:30:00+03:00"},
+        {"from_status": "in_progress", "to_status": "awaiting_confirmation", "changed_by": 2,
+         "comment": "", "changed_at": "2026-12-09T14:00:00+03:00"},
+    ],
+    17: [
+        {"from_status": "", "to_status": "pending_review", "changed_by": 1,
+         "comment": "", "changed_at": "2026-12-08T12:00:00+03:00"},
+        {"from_status": "pending_review", "to_status": "in_progress", "changed_by": 2,
+         "comment": "", "changed_at": "2026-12-08T13:00:00+03:00"},
+        {"from_status": "in_progress", "to_status": "awaiting_confirmation", "changed_by": 2,
+         "comment": "", "changed_at": "2026-12-09T15:00:00+03:00"},
+        {"from_status": "awaiting_confirmation", "to_status": "rejected_by_customer", "changed_by": 1,
+         "comment": "Проблема сохраняется. Проверьте результат работы повторно.",
+         "changed_at": "2026-12-09T17:00:00+03:00"},
     ],
 }
 
