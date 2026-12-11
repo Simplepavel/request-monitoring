@@ -24,7 +24,8 @@ type createTicketRequest struct {
 }
 
 type createTicketResponse struct {
-	ID int64 `json:"id"`
+	ID       int64 `json:"id"`
+	Priority int   `json:"priority"`
 }
 
 func (h *Handler) CreateTicket(w http.ResponseWriter, r *http.Request) {
@@ -43,10 +44,10 @@ func (h *Handler) CreateTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
-	ticketID, err := h.ticketService.CreateTicket(
+	created, err := h.ticketService.CreateTicket(
 		ctx,
 		authorID,
 		service.CreateTicketInput{
@@ -63,6 +64,11 @@ func (h *Handler) CreateTicket(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Проверьте данные заявки")
 		return
 	}
+	if errors.Is(err, service.ErrPriorityUnavailable) {
+		log.Printf("не удалось определить приоритет заявки: %v", err)
+		writeJSONError(w, http.StatusServiceUnavailable, "Не удалось определить приоритет заявки, попробуйте позже")
+		return
+	}
 	if err != nil {
 		log.Printf("ошибка создания заявки: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Не удалось создать заявку")
@@ -72,7 +78,10 @@ func (h *Handler) CreateTicket(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
-	if err := json.NewEncoder(w).Encode(createTicketResponse{ID: ticketID}); err != nil {
+	if err := json.NewEncoder(w).Encode(createTicketResponse{
+		ID:       created.ID,
+		Priority: created.Priority,
+	}); err != nil {
 		log.Printf("ошибка отправки ответа: %v", err)
 	}
 }
@@ -86,6 +95,7 @@ type availableTicketResponse struct {
 	PositionName        string    `json:"position_name"`
 	Title               string    `json:"title"`
 	Description         string    `json:"description"`
+	Priority            int       `json:"priority"`
 	CreatedAt           time.Time `json:"created_at"`
 }
 
@@ -117,6 +127,7 @@ func (h *Handler) GetAvailableTickets(w http.ResponseWriter, r *http.Request) {
 			PositionName:        ticket.PositionName,
 			Title:               ticket.Title,
 			Description:         ticket.Description,
+			Priority:            ticket.Priority,
 			CreatedAt:           ticket.CreatedAt,
 		})
 	}
@@ -295,6 +306,7 @@ type assignedTicketResponse struct {
 	Title               string    `json:"title"`
 	Description         string    `json:"description"`
 	StatusName          string    `json:"status"`
+	Priority            int       `json:"priority"`
 	CreatedAt           time.Time `json:"created_at"`
 }
 
@@ -327,6 +339,7 @@ func (h *Handler) GetAssignedTickets(w http.ResponseWriter, r *http.Request) {
 			Title:               ticket.Title,
 			Description:         ticket.Description,
 			StatusName:          ticket.StatusName,
+			Priority:            ticket.Priority,
 			CreatedAt:           ticket.CreatedAt,
 		})
 	}
@@ -449,7 +462,7 @@ func (h *Handler) ResubmitTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 
 	err = h.ticketService.ResubmitTicket(
@@ -474,6 +487,11 @@ func (h *Handler) ResubmitTicket(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusConflict, "заявку нельзя отправить повторно")
 		return
 	}
+	if errors.Is(err, service.ErrPriorityUnavailable) {
+		log.Printf("не удалось определить приоритет повторно отправленной заявки: %v", err)
+		writeJSONError(w, http.StatusServiceUnavailable, "Не удалось определить приоритет заявки, попробуйте позже")
+		return
+	}
 	if err != nil {
 		log.Printf("ошибка повторной отправки заявки: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "не удалось отправить заявку повторно")
@@ -493,6 +511,7 @@ type residentTicketResponse struct {
 	Title               string    `json:"title"`
 	Description         string    `json:"description"`
 	StatusName          string    `json:"status"`
+	Priority            int       `json:"priority"`
 	CreatedAt           time.Time `json:"created_at"`
 }
 
@@ -529,6 +548,7 @@ func (h *Handler) GetResidentTickets(w http.ResponseWriter, r *http.Request) {
 			Title:               ticket.Title,
 			Description:         ticket.Description,
 			StatusName:          ticket.StatusName,
+			Priority:            ticket.Priority,
 			CreatedAt:           ticket.CreatedAt,
 		})
 	}
@@ -605,6 +625,7 @@ type ticketDetailsResponse struct {
 	Title               string     `json:"title"`
 	Description         string     `json:"description"`
 	Status              string     `json:"status"`
+	Priority            int        `json:"priority"`
 	AuthorID            int64      `json:"author_id"`
 	AuthorName          string     `json:"author_name"`
 	AuthorEmail         string     `json:"author_email"`
@@ -656,6 +677,7 @@ func (h *Handler) GetTicketDetails(w http.ResponseWriter, r *http.Request) {
 		Title:               ticket.Title,
 		Description:         ticket.Description,
 		Status:              ticket.StatusName,
+		Priority:            ticket.Priority,
 		AuthorID:            ticket.AuthorID,
 		AuthorName:          ticket.AuthorName,
 		AuthorEmail:         ticket.AuthorEmail,

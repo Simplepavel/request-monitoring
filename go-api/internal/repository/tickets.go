@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/jackc/pgx/v5"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var ErrTicketUnavailable = errors.New("ticket is unavailable")
@@ -19,6 +20,7 @@ type NewTicket struct {
 	PositionID          int64
 	Title               string
 	Description         string
+	Priority            int
 }
 
 func (repo *Repository) CreateTicket(
@@ -54,7 +56,8 @@ func (repo *Repository) CreateTicket(
 			position_id,
 			status_id,
 			title,
-			description
+			description,
+			priority
 		)
 		VALUES (
 			$1,
@@ -65,7 +68,8 @@ func (repo *Repository) CreateTicket(
 			$6,
 			$7,
 			NULLIF($8, ''),
-			$9
+			$9,
+			$10
 		)
 		RETURNING id
 	`,
@@ -78,6 +82,7 @@ func (repo *Repository) CreateTicket(
 		statusID,
 		ticket.Title,
 		ticket.Description,
+		ticket.Priority,
 	).Scan(&ticketID)
 	if err != nil {
 		return 0, fmt.Errorf("сохранить заявку: %w", err)
@@ -112,6 +117,7 @@ type AvailableTicket struct {
 	PositionName        string
 	Title               string
 	Description         string
+	Priority            int
 	CreatedAt           time.Time
 }
 
@@ -129,6 +135,7 @@ func (repo *Repository) GetAvailableTickets(
 			p.name,
 			COALESCE(t.title, ''),
 			t.description,
+			t.priority,
 			t.created_at
 		FROM executor_profiles ep
 		JOIN users u ON u.id = ep.user_id
@@ -147,7 +154,7 @@ func (repo *Repository) GetAvailableTickets(
 		  AND u.is_active
 		  AND r.name = 'executor'
 		  AND t.assignee_id IS NULL
-		ORDER BY t.created_at
+		ORDER BY t.priority, t.created_at, t.id
 	`, executorID)
 	if err != nil {
 		return nil, fmt.Errorf("получить очередь исполнителя: %w", err)
@@ -168,6 +175,7 @@ func (repo *Repository) GetAvailableTickets(
 			&ticket.PositionName,
 			&ticket.Title,
 			&ticket.Description,
+			&ticket.Priority,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -518,6 +526,7 @@ type AssignedTicket struct {
 	Title               string
 	Description         string
 	StatusName          string
+	Priority            int
 	CreatedAt           time.Time
 }
 
@@ -536,6 +545,7 @@ func (repo *Repository) GetAssignedTickets(
 			COALESCE(t.title, ''),
 			t.description,
 			s.name,
+			t.priority,
 			t.created_at
 		FROM tickets t
 		JOIN users u ON u.id = t.assignee_id
@@ -558,7 +568,7 @@ func (repo *Repository) GetAssignedTickets(
 			  WHERE ur.user_id = u.id
 			    AND r.name = 'executor'
 		  )
-		ORDER BY t.created_at
+		ORDER BY t.priority, t.created_at, t.id
 	`, executorID)
 	if err != nil {
 		return nil, fmt.Errorf("получить назначенные заявки исполнителя: %w", err)
@@ -580,6 +590,7 @@ func (repo *Repository) GetAssignedTickets(
 			&ticket.Title,
 			&ticket.Description,
 			&ticket.StatusName,
+			&ticket.Priority,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -772,6 +783,7 @@ type TicketUpdate struct {
 	PositionID          int64
 	Title               string
 	Description         string
+	Priority            int
 }
 
 func (repo *Repository) ResubmitTicket(
@@ -815,12 +827,13 @@ func (repo *Repository) ResubmitTicket(
 		    position_id = $5,
 		    title = NULLIF($6, ''),
 		    description = $7,
-		    status_id = $8,
+		    priority = $8,
+		    status_id = $9,
 		    assignee_id = NULL,
 		    finished_at = NULL
-		WHERE ticket.id = $9
-		  AND ticket.author_id = $10
-		  AND ticket.status_id = $11
+		WHERE ticket.id = $10
+		  AND ticket.author_id = $11
+		  AND ticket.status_id = $12
 		  AND EXISTS (
 			  SELECT 1
 			  FROM users user_account
@@ -828,7 +841,7 @@ func (repo *Repository) ResubmitTicket(
 				  ON user_role.user_id = user_account.id
 			  JOIN roles role
 				  ON role.id = user_role.role_id
-			  WHERE user_account.id = $10
+			  WHERE user_account.id = $11
 			    AND user_account.is_active
 			    AND role.name = 'resident'
 		  )
@@ -840,6 +853,7 @@ func (repo *Repository) ResubmitTicket(
 		update.PositionID,
 		update.Title,
 		update.Description,
+		update.Priority,
 		toStatusID,
 		ticketID,
 		residentID,
@@ -873,6 +887,37 @@ func (repo *Repository) ResubmitTicket(
 	return nil
 }
 
+func (repo *Repository) CanResubmitTicket(
+	ctx context.Context,
+	ticketID int64,
+	residentID int64,
+) error {
+	var allowed bool
+	err := repo.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM tickets ticket
+			JOIN ticket_statuses status ON status.id = ticket.status_id
+			JOIN users resident ON resident.id = ticket.author_id
+			JOIN user_roles user_role ON user_role.user_id = resident.id
+			JOIN roles role ON role.id = user_role.role_id
+			WHERE ticket.id = $1
+			  AND ticket.author_id = $2
+			  AND status.name = 'rejected_by_executor'
+			  AND resident.is_active
+			  AND role.name = 'resident'
+		)
+	`, ticketID, residentID).Scan(&allowed)
+	if err != nil {
+		return fmt.Errorf("проверить возможность повторной отправки заявки: %w", err)
+	}
+	if !allowed {
+		return ErrTicketUnavailable
+	}
+
+	return nil
+}
+
 type ResidentTicket struct {
 	ID                  int64
 	DormitoryNumber     int
@@ -883,6 +928,7 @@ type ResidentTicket struct {
 	Title               string
 	Description         string
 	StatusName          string
+	Priority            int
 	CreatedAt           time.Time
 }
 
@@ -901,6 +947,7 @@ func (repo *Repository) GetResidentTickets(
 			COALESCE(t.title, ''),
 			t.description,
 			s.name,
+			t.priority,
 			t.created_at
 		FROM tickets t
 		JOIN users u ON u.id = t.author_id
@@ -938,6 +985,7 @@ func (repo *Repository) GetResidentTickets(
 			&ticket.Title,
 			&ticket.Description,
 			&ticket.StatusName,
+			&ticket.Priority,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -1096,6 +1144,7 @@ type AdminTicket struct {
 	Title               string
 	Description         string
 	StatusName          string
+	Priority            int
 	AuthorName          string
 	AuthorEmail         string
 	AssigneeName        string
@@ -1123,6 +1172,7 @@ func (repo *Repository) GetAdminTickets(
 			t.title,
 			t.description,
 			s.name,
+			t.priority,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
 			COALESCE(
@@ -1138,7 +1188,7 @@ func (repo *Repository) GetAdminTickets(
 		JOIN positions p ON p.id = t.position_id
 		JOIN ticket_statuses s ON s.id = t.status_id
 		WHERE $1::BIGINT IS NULL OR t.dormitory_id = $1
-		ORDER BY t.created_at DESC, t.id DESC
+		ORDER BY t.priority, t.created_at, t.id
 	`, dormitoryFilter)
 	if err != nil {
 		return nil, fmt.Errorf("получить административный список заявок: %w", err)
@@ -1159,6 +1209,7 @@ func (repo *Repository) GetAdminTickets(
 			&ticket.Title,
 			&ticket.Description,
 			&ticket.StatusName,
+			&ticket.Priority,
 			&ticket.AuthorName,
 			&ticket.AuthorEmail,
 			&ticket.AssigneeName,
@@ -1189,6 +1240,7 @@ type TicketDetails struct {
 	Title               string
 	Description         string
 	StatusName          string
+	Priority            int
 	AuthorID            int64
 	AuthorName          string
 	AuthorEmail         string
@@ -1217,6 +1269,7 @@ func (repo *Repository) GetTicketDetails(
 			COALESCE(t.title, ''),
 			t.description,
 			s.name,
+			t.priority,
 			author.id,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
@@ -1281,6 +1334,7 @@ func (repo *Repository) GetTicketDetails(
 		&ticket.Title,
 		&ticket.Description,
 		&ticket.StatusName,
+		&ticket.Priority,
 		&ticket.AuthorID,
 		&ticket.AuthorName,
 		&ticket.AuthorEmail,
