@@ -10,5 +10,18 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  priority-service:
+    profiles: ["priority"]
+    build:
+      context: ./priority-cpp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PRIORITY_PORT:-8091}:8091"
+    environment:
+      PRIORITY_PORT: "8091"
+      LLM_API_URL: "${LLM_API_URL:-https://api.groq.com/openai/v1/chat/completions}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-openai/gpt-oss-20b}"
+
 volumes:
   postgres_data:

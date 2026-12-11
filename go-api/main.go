@@ -9,6 +9,7 @@ import (
 
 	"github.com/Simplepavel/request-monitoring/go-api/internal/handlers"
 	"github.com/Simplepavel/request-monitoring/go-api/internal/middleware"
+	"github.com/Simplepavel/request-monitoring/go-api/internal/priority"
 	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
 	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -50,7 +51,15 @@ func main() {
 	repo := repository.New(db)
 	authService := service.NewAuthService(repo, jwtSecret)
 	adminService := service.NewAdminService(repo)
-	ticketService := service.NewTicketService(repo)
+	priorityServiceURL := os.Getenv("PRIORITY_SERVICE_URL")
+	if priorityServiceURL == "" {
+		priorityServiceURL = "http://localhost:8091/classify"
+	}
+	priorityClient, err := priority.NewHTTPClient(priorityServiceURL)
+	if err != nil {
+		log.Fatal("Ошибка настройки сервиса приоритетов: ", err)
+	}
+	ticketService := service.NewTicketService(repo, priorityClient)
 	h := handlers.New(repo, authService, adminService, ticketService)
 
 	port := os.Getenv("API_PORT")

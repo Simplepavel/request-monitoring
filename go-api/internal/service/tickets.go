@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/Simplepavel/request-monitoring/go-api/internal/priority"
+	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
 )
 
 var (
@@ -21,15 +24,18 @@ var (
 	ErrCannotResubmitTicket        = errors.New("ticket cannot be resubmitted")
 	ErrCannotViewTicketHistory     = errors.New("ticket history is unavailable")
 	ErrCannotViewTicketDetails     = errors.New("ticket details are unavailable")
+	ErrPriorityUnavailable         = errors.New("ticket priority could not be calculated")
 )
 
 type TicketService struct {
-	repo *repository.Repository
+	repo       *repository.Repository
+	classifier priority.Classifier
 }
 
-func NewTicketService(repo *repository.Repository) *TicketService {
+func NewTicketService(repo *repository.Repository, classifier priority.Classifier) *TicketService {
 	return &TicketService{
-		repo: repo,
+		repo:       repo,
+		classifier: classifier,
 	}
 }
 
@@ -43,18 +49,27 @@ type CreateTicketInput struct {
 	Description         string
 }
 
+type CreatedTicket struct {
+	ID       int64
+	Priority int
+}
+
 func (service *TicketService) CreateTicket(
 	ctx context.Context,
 	authorID int64,
 	input CreateTicketInput,
-) (int64, error) {
+) (CreatedTicket, error) {
 	if authorID <= 0 {
-		return 0, ErrInvalidTicket
+		return CreatedTicket{}, ErrInvalidTicket
 	}
 
 	input, err := validateAndNormalizeTicketInput(input)
 	if err != nil {
-		return 0, err
+		return CreatedTicket{}, err
+	}
+	classification, err := service.classifyTicketPriority(ctx, input)
+	if err != nil {
+		return CreatedTicket{}, err
 	}
 
 	ticketID, err := service.repo.CreateTicket(ctx, repository.NewTicket{
@@ -66,12 +81,16 @@ func (service *TicketService) CreateTicket(
 		PositionID:          input.PositionID,
 		Title:               input.Title,
 		Description:         input.Description,
+		Priority:            classification.Priority,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("создать заявку: %w", err)
+		return CreatedTicket{}, fmt.Errorf("создать заявку: %w", err)
 	}
 
-	return ticketID, nil
+	return CreatedTicket{
+		ID:       ticketID,
+		Priority: classification.Priority,
+	}, nil
 }
 
 func (service *TicketService) GetAvailableTickets(
@@ -256,7 +275,10 @@ func validateAndNormalizeTicketInput(
 	input.LocationDescription = strings.TrimSpace(input.LocationDescription)
 	input.Title = strings.TrimSpace(input.Title)
 	input.Description = strings.TrimSpace(input.Description)
-	if input.Description == "" {
+	if input.Description == "" ||
+		utf8.RuneCountInString(input.Title) > 255 ||
+		utf8.RuneCountInString(input.LocationDescription) > 255 ||
+		utf8.RuneCountInString(input.Description) > 5000 {
 		return input, ErrInvalidTicket
 	}
 
@@ -278,6 +300,18 @@ func (service *TicketService) ResubmitTicket(
 		return err
 	}
 
+	if err := service.repo.CanResubmitTicket(ctx, ticketID, residentID); err != nil {
+		if errors.Is(err, repository.ErrTicketUnavailable) {
+			return ErrCannotResubmitTicket
+		}
+		return fmt.Errorf("проверить повторную отправку заявки: %w", err)
+	}
+
+	classification, err := service.classifyTicketPriority(ctx, input)
+	if err != nil {
+		return err
+	}
+
 	err = service.repo.ResubmitTicket(
 		ctx,
 		ticketID,
@@ -290,6 +324,7 @@ func (service *TicketService) ResubmitTicket(
 			PositionID:          input.PositionID,
 			Title:               input.Title,
 			Description:         input.Description,
+			Priority:            classification.Priority,
 		},
 	)
 	if errors.Is(err, repository.ErrTicketUnavailable) {
@@ -300,6 +335,34 @@ func (service *TicketService) ResubmitTicket(
 	}
 
 	return nil
+}
+
+func (service *TicketService) classifyTicketPriority(
+	ctx context.Context,
+	input CreateTicketInput,
+) (priority.Result, error) {
+	if service.classifier == nil {
+		return priority.Result{}, ErrPriorityUnavailable
+	}
+
+	positionName, err := service.repo.GetPositionName(ctx, input.PositionID)
+	if errors.Is(err, repository.ErrPositionNotFound) {
+		return priority.Result{}, ErrInvalidTicket
+	}
+	if err != nil {
+		return priority.Result{}, fmt.Errorf("получить специальность для оценки приоритета: %w", err)
+	}
+
+	result, err := service.classifier.Classify(ctx, priority.Request{
+		Position:    positionName,
+		Title:       input.Title,
+		Description: input.Description,
+	})
+	if err != nil {
+		return priority.Result{}, fmt.Errorf("%w: %v", ErrPriorityUnavailable, err)
+	}
+
+	return result, nil
 }
 
 func (service *TicketService) GetResidentTickets(
