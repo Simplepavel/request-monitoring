@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 
 from admin_executors import admin_executors
+from admin_preview import current_admin_profile
 from demo_data import (
-    DEMO_ADMIN,
     DEMO_ADMIN_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_CURRENT_USER,
@@ -28,11 +28,13 @@ from executor_preview import (
     save_executor_preview,
 )
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
+from super_admin import super_admin
 
 app = Flask(__name__)
 # Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.register_blueprint(admin_executors)
+app.register_blueprint(super_admin)
 
 USER_ROLE_LABELS = {
     "resident": "Житель",
@@ -130,6 +132,7 @@ def logout():
     if preview_id:
         app.extensions.get("executor_previews", {}).pop(preview_id, None)
         app.extensions.get("executor_profile_previews", {}).pop(preview_id, None)
+        app.extensions.get("admin_assignment_previews", {}).pop(preview_id, None)
     session.clear()
     return redirect(url_for("login"), code=303)
 
@@ -145,6 +148,7 @@ def _admin_filter_values():
 
 
 def _admin_demo_tickets():
+    admin = current_admin_profile()
     # Отражаем действия из кабинета исполнителя в этой же демонстрационной сессии.
     tickets = [ticket.copy() for ticket in DEMO_ADMIN_TICKETS]
     fields = (
@@ -164,13 +168,16 @@ def _admin_demo_tickets():
             "assignee_name": source["assignee_name"],
             "assignee_email": DEMO_CURRENT_USER["email"] if source["assignee_id"] else "",
         })
-    tickets = [ticket for ticket in tickets if ticket["dormitory_number"] == DEMO_ADMIN["dormitory_number"]]
+    tickets = [ticket for ticket in tickets if admin and ticket["dormitory_number"] == admin["dormitory_number"]]
     tickets.sort(key=lambda ticket: (datetime.fromisoformat(ticket["created_at"]), ticket["id"]), reverse=True)
     return tickets
 
 
 @app.get("/admin/tickets")
 def admin_tickets():
+    admin = current_admin_profile()
+    if admin is None:
+        abort(403)
     selected_status, selected_position = _admin_filter_values()
     preview_state = "empty" if request.args.get("state") == "empty" else None
     tickets = [] if preview_state else _admin_demo_tickets()
@@ -183,7 +190,7 @@ def admin_tickets():
         "admin_tickets.html",
         tickets=tickets,
         has_tickets=has_tickets,
-        dormitory_number=DEMO_ADMIN["dormitory_number"],
+        dormitory_number=admin["dormitory_number"],
         selected_status=selected_status,
         selected_position=selected_position,
         preview_state=preview_state,

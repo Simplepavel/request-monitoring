@@ -52,5 +52,8 @@
                 {% if 'admin' in user.roles %}
                 <a class="workspace-button profile-executor-link" href="{{ url_for('admin_tickets') }}">Кабинет администратора</a>
                 {% endif %}
+                {% if 'super_admin' in user.roles %}
+                <a class="workspace-button profile-executor-link" href="{{ url_for('super_admin.assign_admin') }}">Кабинет суперадминистратора</a>
+                {% endif %}
             </nav>
 {% endblock %}

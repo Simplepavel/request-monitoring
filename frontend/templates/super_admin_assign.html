@@ -1,0 +1,64 @@
+{% extends "super_admin_base.html" %}
+
+{% block title %}Назначение администратора{% endblock %}
+
+{% block page_content %}
+            <a class="admin-back-link" href="{{ url_for('profile') }}">← Профиль</a>
+            <h1 class="workspace-title" id="page-title">Назначение администратора</h1>
+
+            {% if access_denied %}
+            <p class="admin-notice admin-notice--error" role="alert">Назначать администраторов может только суперадминистратор.</p>
+            {% else %}
+            <p class="executor-intro">Найдите зарегистрированного пользователя и выберите общежитие, которым он будет управлять. При повторном назначении общежитие администратора изменится.</p>
+            {% if action_notice %}<p class="admin-notice" role="status">{{ action_notice }}</p>{% endif %}
+            {% if action_error %}<p class="admin-notice admin-notice--error" role="alert">{{ action_error }}</p>{% endif %}
+
+            <form class="admin-filters admin-user-search" action="{{ url_for('super_admin.assign_admin') }}" method="get" novalidate>
+                <div class="admin-filter-field">
+                    <label for="user-query">ФИО или электронная почта</label>
+                    <input id="user-query" name="q" type="search" value="{{ query }}" minlength="2" maxlength="100" placeholder="Например, Сидорова"{% if search_error %} aria-invalid="true" aria-describedby="search-error"{% endif %} required>
+                </div>
+                <button class="workspace-button workspace-button--primary" type="submit">Найти</button>
+            </form>
+            {% if search_error %}<p class="admin-field-error" id="search-error" role="alert">{{ search_error }}</p>{% endif %}
+
+            {% if candidates or errors %}
+            <form class="admin-assignment-form" action="{{ url_for('super_admin.assign_admin') }}" method="post" novalidate>
+                <input type="hidden" name="q" value="{{ query }}">
+                <fieldset class="admin-user-candidates"{% if errors.get('user_id') %} aria-describedby="user-error" aria-invalid="true"{% endif %}>
+                    <legend>Выберите пользователя</legend>
+                    {% for user in candidates %}
+                    <label class="admin-user-option" for="candidate-{{ user.user_id }}">
+                        <input id="candidate-{{ user.user_id }}" type="radio" name="user_id" value="{{ user.user_id }}"{% if selected_user == user.user_id | string %} checked{% endif %} required>
+                        <span>
+                            <strong>{{ user.last_name }} {{ user.first_name }}{% if user.middle_name %} {{ user.middle_name }}{% endif %}</strong>
+                            <span class="admin-user-email">{{ user.email }}</span>
+                            {% if 'admin' in user.roles %}<span class="admin-user-email">Роль администратора уже назначена. Выбор нового общежития обновит назначение.</span>{% endif %}
+                        </span>
+                    </label>
+                    {% endfor %}
+                </fieldset>
+                {% if errors.get('user_id') %}<p class="admin-field-error" id="user-error" role="alert">{{ errors.user_id }}</p>{% endif %}
+                <div class="admin-filter-field admin-assignment-position">
+                    <label for="assignment-dormitory">Общежитие</label>
+                    <select id="assignment-dormitory" name="dormitory_id"{% if errors.get('dormitory_id') %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %} required>
+                        <option value=""{% if not selected_dormitory %} selected{% endif %}>Выберите общежитие</option>
+                        {% for dormitory in dormitories %}
+                        <option value="{{ dormitory.id }}"{% if selected_dormitory == dormitory.id | string %} selected{% endif %}>Общежитие №{{ dormitory.number }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if errors.get('dormitory_id') %}<p class="admin-field-error" id="dormitory-error" role="alert">{{ errors.dormitory_id }}</p>{% endif %}
+                <div class="admin-assignment-actions">
+                    <button class="workspace-button workspace-button--primary" type="submit"{% if not candidates %} disabled{% endif %}>Назначить администратором</button>
+                    <a class="workspace-button admin-executor-toggle" href="{{ url_for('profile') }}">Отмена</a>
+                </div>
+            </form>
+            {% elif search_requested and not search_error %}
+            <div class="admin-search-empty">
+                <h2>Пользователи не найдены</h2>
+                <p>Проверьте ФИО или электронную почту</p>
+            </div>
+            {% endif %}
+            {% endif %}
+{% endblock %}

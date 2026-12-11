@@ -3,9 +3,10 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, flash, get_flashed_messages, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, get_flashed_messages, redirect, render_template, request, url_for
 
-from demo_data import DEMO_ADMIN, DEMO_POSITIONS, DEMO_REGISTERED_USERS
+from admin_preview import current_admin_profile, positive_id, search_registered_users
+from demo_data import DEMO_POSITIONS, DEMO_REGISTERED_USERS
 from executor_preview import (
     load_executor_preview, load_executor_profiles,
     save_executor_preview, save_executor_profiles,
@@ -15,21 +16,16 @@ admin_executors = Blueprint("admin_executors", __name__, url_prefix="/admin/exec
 EXECUTOR_FILTERS = {"all": "Все", "active": "Активные", "inactive": "Отключенные"}
 
 
-def _positive_id(value):
-    try:
-        number = int(value)
-    except (ValueError, TypeError):
-        return None
-    return number if 0 < number <= 9223372036854775807 else None
-
-
 def _render_index(action_error="", response_status=200):
+    admin = current_admin_profile()
+    if admin is None:
+        abort(403)
     selected_filter = request.args.get("filter", "all")
     if selected_filter not in EXECUTOR_FILTERS:
         selected_filter = "all"
     preview_state = "empty" if request.args.get("state") == "empty" else None
     profiles = [profile for profile in load_executor_profiles()
-                if profile["dormitory_id"] == DEMO_ADMIN["dormitory_id"]]
+                if profile["dormitory_id"] == admin["dormitory_id"]]
     profiles.sort(key=lambda item: (item["position_name"], item["last_name"], item["first_name"], item["user_id"]))
     if preview_state:
         profiles = []
@@ -40,7 +36,7 @@ def _render_index(action_error="", response_status=200):
         "admin_executors.html",
         executors=profiles, has_executors=has_executors,
         selected_filter=selected_filter, executor_filters=EXECUTOR_FILTERS,
-        preview_state=preview_state, admin=DEMO_ADMIN,
+        preview_state=preview_state, admin=admin,
         position_labels={item["name"]: item["label"] for item in DEMO_POSITIONS},
         action_notice=" ".join(get_flashed_messages(category_filter=["admin-executors"])),
         action_error=action_error,
@@ -52,28 +48,11 @@ def index():
     return _render_index()
 
 
-def _search_users(query, profiles):
-    matches = []
-    for source in DEMO_REGISTERED_USERS:
-        if not source["account_active"]:
-            continue
-        full_name = " ".join(source[name] for name in ("last_name", "first_name", "middle_name") if source[name])
-        if query.casefold() not in full_name.casefold() and query.casefold() not in source["email"].casefold():
-            continue
-        profile = next((item for item in profiles if item["user_id"] == source["user_id"]), None)
-        roles = set(source["roles"]) - {"executor"}
-        if profile and profile["is_active"]:
-            roles.add("executor")
-        matches.append({
-            **{name: source[name] for name in ("user_id", "last_name", "first_name", "middle_name", "email")},
-            "roles": sorted(roles),
-        })
-    matches.sort(key=lambda item: (item["last_name"], item["first_name"], item["user_id"]))
-    return matches[:20]
-
-
 @admin_executors.route("/new", methods=["GET", "POST"])
 def assign():
+    admin = current_admin_profile()
+    if admin is None:
+        abort(403)
     profiles = load_executor_profiles()
     query = (request.form.get("q", "") if request.method == "POST" else request.args.get("q", "")).strip()
     search_requested = request.method == "POST" or "q" in request.args
@@ -83,29 +62,29 @@ def assign():
         if not 2 <= len(query) <= 100:
             search_error = "Введите от 2 до 100 символов для поиска"
         else:
-            search_results = _search_users(query, profiles)
+            search_results = search_registered_users(query)
     errors = {}
     action_error = ""
     selected_user = request.form.get("user_id", "")
     selected_position = request.form.get("position_id", "")
     response_status = 400 if search_error else 200
     if request.method == "POST":
-        user_id = _positive_id(selected_user)
-        position_id = _positive_id(selected_position)
+        user_id = positive_id(selected_user)
+        position_id = positive_id(selected_position)
         user = next((item for item in DEMO_REGISTERED_USERS
                      if item["user_id"] == user_id and item["account_active"]), None)
         position = next((item for item in DEMO_POSITIONS if item["id"] == position_id), None)
         if user and not any(item["user_id"] == user_id for item in search_results):
-            search_results.extend(item for item in _search_users(user["email"], profiles)
+            search_results.extend(item for item in search_registered_users(user["email"])
                                   if item["user_id"] == user_id)
         if user_id:
             selected_user = str(user_id)
         if position_id:
             selected_position = str(position_id)
-        dormitory_id = _positive_id(request.form.get("dormitory_id"))
+        dormitory_id = positive_id(request.form.get("dormitory_id"))
         if not dormitory_id:
             action_error, response_status = "Укажите корректное общежитие", 400
-        elif dormitory_id != DEMO_ADMIN["dormitory_id"]:
+        elif dormitory_id != admin["dormitory_id"]:
             action_error, response_status = "Назначать исполнителей можно в своем общежитии", 403
         elif any(item["user_id"] == user_id for item in profiles):
             errors["user_id"] = "Пользователь уже назначен исполнителем. Найдите его в списке исполнителей."
@@ -120,8 +99,8 @@ def assign():
             else:
                 profiles.append({
                     **{name: user[name] for name in ("user_id", "last_name", "first_name", "middle_name", "phone", "email", "account_active")},
-                    "dormitory_id": DEMO_ADMIN["dormitory_id"],
-                    "dormitory_number": DEMO_ADMIN["dormitory_number"],
+                    "dormitory_id": admin["dormitory_id"],
+                    "dormitory_number": admin["dormitory_number"],
                     "position_id": position["id"], "position_name": position["name"], "is_active": True,
                 })
                 save_executor_profiles(profiles)
@@ -136,24 +115,27 @@ def assign():
         candidates=candidates, errors=errors, action_error=action_error,
         selected_user=selected_user, selected_position=selected_position,
         can_assign=any(not item["already_executor"] for item in candidates),
-        positions=DEMO_POSITIONS, admin=DEMO_ADMIN,
+        positions=DEMO_POSITIONS, admin=admin,
     ), response_status
 
 
 @admin_executors.post("/<int:user_id>/<action>")
 def set_active(user_id, action):
+    admin = current_admin_profile()
+    if admin is None:
+        abort(403)
     if action not in ("activate", "deactivate"):
         return _render_index("Неизвестное действие", 400)
-    if _positive_id(request.form.get("user_id")) != user_id or user_id <= 0:
+    if positive_id(request.form.get("user_id")) != user_id or user_id <= 0:
         return _render_index("Некорректный пользователь", 400)
-    dormitory_id = _positive_id(request.form.get("dormitory_id"))
+    dormitory_id = positive_id(request.form.get("dormitory_id"))
     if not dormitory_id:
         return _render_index("Укажите корректное общежитие", 400)
-    if dormitory_id != DEMO_ADMIN["dormitory_id"]:
+    if dormitory_id != admin["dormitory_id"]:
         return _render_index("Управлять исполнителями можно в своем общежитии", 403)
     profiles = load_executor_profiles()
     profile = next((item for item in profiles if item["user_id"] == user_id
-                    and item["dormitory_id"] == DEMO_ADMIN["dormitory_id"]), None)
+                    and item["dormitory_id"] == admin["dormitory_id"]), None)
     target_active = action == "activate"
     if not profile or profile["is_active"] == target_active:
         return _render_index("Исполнитель не найден или его статус уже изменился", 409 if target_active else 404)

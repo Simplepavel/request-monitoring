@@ -28,7 +28,8 @@ DEMO_CURRENT_USER = {
     "middle_name": "",
     "phone": "+7 (900) 123-45-67",
     "email": "ivan.petrov@example.com",
-    "roles": ["resident", "executor", "admin"],
+    # Совмещаем роли только в примере, чтобы проверять все кабинеты.
+    "roles": ["resident", "executor", "admin", "super_admin"],
     "account_active": True,
 }
 
@@ -45,7 +46,7 @@ DEMO_ADMIN = {
     "dormitory_number": 10,
 }
 
-# Зарегистрированные пользователи для поиска и назначения исполнителей.
+# Зарегистрированные пользователи для поиска и назначения ролей.
 DEMO_REGISTERED_USERS = [
     DEMO_CURRENT_USER.copy(),
     {"user_id": 1, "last_name": "Новикова", "first_name": "Мария", "middle_name": "",
@@ -74,6 +75,10 @@ DEMO_EXECUTOR_ASSIGNMENTS = [
     {"user_id": 6, "dormitory_id": 1, "position_id": 1, "is_active": False},
     {"user_id": 7, "dormitory_id": 1, "position_id": 3, "is_active": True},
     {"user_id": 8, "dormitory_id": 1, "position_id": 2, "is_active": True},
+]
+
+DEMO_ADMIN_ASSIGNMENTS = [
+    {"user_id": DEMO_ADMIN["user_id"], "dormitory_id": DEMO_ADMIN["dormitory_id"], "is_active": True},
 ]
 
 # Дополнительные примеры GET /admin/tickets для общежития №10.
