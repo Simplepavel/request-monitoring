@@ -1,0 +1,80 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Исполнители{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='admin-executors.js') }}" defer></script>
+{% endblock %}
+
+{% block page_content %}
+            <div class="admin-executors-heading">
+                <h1 class="workspace-title" id="page-title">Исполнители</h1>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_executors.assign') }}">Назначить исполнителя</a>
+            </div>
+            <p class="executor-intro">Исполнители общежития №{{ admin.dormitory_number }}. Здесь можно назначить нового исполнителя, отключить или повторно включить существующего.</p>
+
+            <nav class="ticket-filters" aria-label="Фильтры исполнителей">
+                {% for value, label in executor_filters.items() %}
+                <a class="ticket-filter{% if selected_filter == value %} ticket-filter--current{% endif %}" href="{{ url_for('admin_executors.index', filter=value, state=preview_state) }}"{% if selected_filter == value %} aria-current="true"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
+            {% if action_notice %}<p class="admin-notice" role="status">{{ action_notice }}</p>{% endif %}
+            {% if action_error %}<p class="admin-notice admin-notice--error" role="alert">{{ action_error }}</p>{% endif %}
+
+            {% if executors %}
+            <ul class="ticket-list">
+                {% for executor in executors %}
+                {% set full_name = (executor.last_name ~ ' ' ~ executor.first_name ~ ' ' ~ executor.middle_name) | trim %}
+                <li>
+                    <article class="ticket-card admin-executor-card" aria-labelledby="executor-{{ executor.user_id }}-name">
+                        <div class="ticket-card-main">
+                            <h2 class="ticket-card-title" id="executor-{{ executor.user_id }}-name">{{ full_name }}</h2>
+                            <p class="ticket-location">{{ position_labels.get(executor.position_name, 'Не указана') }}</p>
+                            <p class="admin-ticket-person">{{ executor.email }}</p>
+                            <p class="admin-ticket-person">{{ executor.phone }}</p>
+                        </div>
+                        <div class="ticket-card-meta">
+                            <span class="ticket-status">{{ 'Активен' if executor.is_active else 'Отключен' }}</span>
+                            {% if not executor.account_active %}
+                            <p class="admin-executor-account-note">Учетная запись отключена</p>
+                            {% elif executor.is_active %}
+                            <button class="workspace-button admin-executor-toggle" type="button" data-executor-deactivate data-user-id="{{ executor.user_id }}" data-executor-name="{{ full_name }}" data-action-url="{{ url_for('admin_executors.set_active', user_id=executor.user_id, action='deactivate', filter=selected_filter) }}" aria-label="Отключить исполнителя {{ full_name }}" aria-haspopup="dialog" aria-controls="executor-deactivate-dialog">Отключить</button>
+                            {% else %}
+                            <form action="{{ url_for('admin_executors.set_active', user_id=executor.user_id, action='activate', filter=selected_filter) }}" method="post">
+                                <input type="hidden" name="user_id" value="{{ executor.user_id }}">
+                                <input type="hidden" name="dormitory_id" value="{{ admin.dormitory_id }}">
+                                <button class="workspace-button admin-executor-toggle" type="submit" aria-label="Включить исполнителя {{ full_name }}">Включить</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </article>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="ticket-empty">
+                {% if not has_executors %}
+                <h2>В общежитии пока нет исполнителей</h2>
+                <p>Назначьте исполнителя из зарегистрированных пользователей</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_executors.assign') }}">Назначить исполнителя</a>
+                {% else %}
+                <h2>{{ 'Активных' if selected_filter == 'active' else 'Отключенных' }} исполнителей пока нет</h2>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_executors.index') }}">Все исполнители</a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <dialog class="admin-executor-dialog" id="executor-deactivate-dialog" aria-labelledby="deactivate-title" aria-describedby="deactivate-description">
+                <h2 id="deactivate-title">Отключить исполнителя?</h2>
+                <p id="deactivate-description">Исполнитель <strong id="deactivate-executor-name"></strong> будет отключен.</p>
+                <p>Заявки в работе и на доработке вернутся в очередь. Заявки, ожидающие подтверждения, сохранят свой статус.</p>
+                <form id="executor-deactivate-form" method="post">
+                    <input type="hidden" id="deactivate-user-id" name="user_id" value="">
+                    <input type="hidden" name="dormitory_id" value="{{ admin.dormitory_id }}">
+                    <div class="admin-dialog-actions">
+                        <button class="workspace-button workspace-button--primary" type="submit">Отключить</button>
+                        <button class="workspace-button admin-executor-toggle" id="cancel-deactivate" type="button" autofocus>Отмена</button>
+                    </div>
+                </form>
+            </dialog>
+{% endblock %}

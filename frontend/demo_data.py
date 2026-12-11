@@ -41,8 +41,40 @@ DEMO_EXECUTOR = {
 
 DEMO_ADMIN = {
     "user_id": DEMO_CURRENT_USER["user_id"],
+    "dormitory_id": 1,
     "dormitory_number": 10,
 }
+
+# Зарегистрированные пользователи для поиска и назначения исполнителей.
+DEMO_REGISTERED_USERS = [
+    DEMO_CURRENT_USER.copy(),
+    {"user_id": 1, "last_name": "Новикова", "first_name": "Мария", "middle_name": "",
+     "phone": "+79001234561", "email": "maria.novikova@example.com",
+     "roles": ["resident"], "account_active": True},
+    {"user_id": 4, "last_name": "Волков", "first_name": "Сергей", "middle_name": "",
+     "phone": "+79001234564", "email": "sergey.volkov@example.com",
+     "roles": ["resident", "executor"], "account_active": True},
+    {"user_id": 5, "last_name": "Сидорова", "first_name": "Анна", "middle_name": "",
+     "phone": "+79001234565", "email": "anna.sidorova@example.com",
+     "roles": ["resident"], "account_active": True},
+    {"user_id": 6, "last_name": "Егоров", "first_name": "Андрей", "middle_name": "",
+     "phone": "+79001234566", "email": "andrey.egorov@example.com",
+     "roles": ["resident", "executor"], "account_active": True},
+    {"user_id": 7, "last_name": "Соколов", "first_name": "Михаил", "middle_name": "",
+     "phone": "+79001234567", "email": "mikhail.sokolov@example.com",
+     "roles": ["resident", "executor"], "account_active": True},
+    {"user_id": 8, "last_name": "Орлов", "first_name": "Павел", "middle_name": "",
+     "phone": "+79001234568", "email": "pavel.orlov@example.com",
+     "roles": ["resident", "executor"], "account_active": True},
+]
+
+DEMO_EXECUTOR_ASSIGNMENTS = [
+    {"user_id": 2, "dormitory_id": 1, "position_id": 2, "is_active": True},
+    {"user_id": 4, "dormitory_id": 5, "position_id": 2, "is_active": True},
+    {"user_id": 6, "dormitory_id": 1, "position_id": 1, "is_active": False},
+    {"user_id": 7, "dormitory_id": 1, "position_id": 3, "is_active": True},
+    {"user_id": 8, "dormitory_id": 1, "position_id": 2, "is_active": True},
+]
 
 # Дополнительные примеры GET /admin/tickets для общежития №10.
 DEMO_ADMIN_TICKETS = [

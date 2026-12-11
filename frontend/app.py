@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 
+from admin_executors import admin_executors
 from demo_data import (
     DEMO_ADMIN,
     DEMO_ADMIN_TICKETS,
@@ -22,6 +23,7 @@ from demo_data import (
 from executor_preview import (
     EXECUTOR_TRANSITIONS,
     can_executor_act,
+    current_executor_profile,
     load_executor_preview,
     save_executor_preview,
 )
@@ -30,6 +32,7 @@ from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 app = Flask(__name__)
 # Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.register_blueprint(admin_executors)
 
 USER_ROLE_LABELS = {
     "resident": "Житель",
@@ -105,13 +108,17 @@ def health():
 
 @app.get("/profile")
 def profile():
+    executor = current_executor_profile()
+    executor_active = bool(executor and executor["is_active"] and executor["account_active"])
+    user = {**DEMO_CURRENT_USER, "roles": [role for role in DEMO_CURRENT_USER["roles"]
+                                         if role != "executor" or executor_active]}
     full_name = " ".join(
         DEMO_CURRENT_USER[name] for name in ("last_name", "first_name", "middle_name")
         if DEMO_CURRENT_USER[name]
     )
     return render_template(
         "profile.html",
-        user=DEMO_CURRENT_USER,
+        user=user,
         full_name=full_name,
         role_labels=USER_ROLE_LABELS,
     )
@@ -122,6 +129,7 @@ def logout():
     preview_id = session.get("executor_preview_id")
     if preview_id:
         app.extensions.get("executor_previews", {}).pop(preview_id, None)
+        app.extensions.get("executor_profile_previews", {}).pop(preview_id, None)
     session.clear()
     return redirect(url_for("login"), code=303)
 
@@ -255,7 +263,8 @@ def assigned_tickets():
                if record["ticket"]["assignee_id"] == DEMO_EXECUTOR["user_id"]
                and record["ticket"]["status"] in ASSIGNED_TICKET_FILTERS]
     tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
-    if preview_state:
+    profile = current_executor_profile()
+    if preview_state or not profile or not profile["is_active"] or not profile["account_active"]:
         tickets = []
     has_tickets = bool(tickets)
     if selected_filter != "all":

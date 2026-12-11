@@ -1,5 +1,6 @@
         <nav class="workspace-nav" aria-label="Навигация администратора">
-            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('admin_tickets') }}" aria-current="{{ 'page' if request.endpoint == 'admin_tickets' else 'location' }}">Заявки общежития</a>
-            <button class="workspace-nav-link" type="button" title="Раздел появится на следующем этапе" disabled>Исполнители</button>
+            {% set executors_section = request.blueprint == 'admin_executors' %}
+            <a class="workspace-nav-link{% if not executors_section %} workspace-nav-link--current{% endif %}" href="{{ url_for('admin_tickets') }}"{% if not executors_section %} aria-current="{{ 'page' if request.endpoint == 'admin_tickets' else 'location' }}"{% endif %}>Заявки общежития</a>
+            <a class="workspace-nav-link{% if executors_section %} workspace-nav-link--current{% endif %}" href="{{ url_for('admin_executors.index') }}"{% if executors_section %} aria-current="{{ 'page' if request.endpoint == 'admin_executors.index' else 'location' }}"{% endif %}>Исполнители</a>
             <a class="workspace-nav-link" href="{{ url_for('profile') }}">Профиль</a>
         </nav>
