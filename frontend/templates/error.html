@@ -1,0 +1,35 @@
+{% extends "app_base.html" %}
+
+{% block title %}{{ error_code }} — {{ 'Страница не найдена' if error_code == 404 else 'Ошибка сервера' }}{% endblock %}
+{% block workspace_card_modifier %} workspace-card--error{% endblock %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='error.css') }}">
+{% endblock %}
+
+{% block workspace_navigation %}
+        <nav class="workspace-nav" aria-label="Основная навигация">
+            <a class="workspace-nav-link" href="{{ url_for('profile') }}">Профиль</a>
+        </nav>
+{% endblock %}
+
+{% block page_content %}
+            <p class="error-code" aria-hidden="true">{{ error_code }}</p>
+            {% if error_code == 404 %}
+            <h1 class="workspace-title" id="page-title">Страница или заявка не найдена</h1>
+            <p class="error-description">Возможно, ссылка устарела или адрес указан неверно.</p>
+            {% else %}
+            <h1 class="workspace-title" id="page-title">Ошибка сервера</h1>
+            <p class="error-description">Не удалось обработать запрос. Попробуйте еще раз позже.</p>
+            {% if not retry_url %}
+            <p class="error-description">Вернитесь в нужный раздел и проверьте результат действия перед повторной отправкой.</p>
+            {% endif %}
+            {% endif %}
+            <div class="error-actions">
+                <a class="workspace-button workspace-button--primary" href="{{ return_url }}">{{ return_label }}</a>
+                {% if retry_url %}
+                <a class="workspace-button error-retry" href="{{ retry_url }}">Повторить попытку</a>
+                {% endif %}
+            </div>
+{% endblock %}

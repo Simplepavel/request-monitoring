@@ -27,6 +27,7 @@ from executor_preview import (
     load_executor_preview,
     save_executor_preview,
 )
+from error_pages import error_pages
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 from super_admin import super_admin
 
@@ -35,6 +36,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.register_blueprint(admin_executors)
 app.register_blueprint(super_admin)
+app.register_blueprint(error_pages)
 
 USER_ROLE_LABELS = {
     "resident": "Житель",
