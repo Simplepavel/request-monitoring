@@ -1,0 +1,55 @@
+{% extends "app_base.html" %}
+
+{% block title %}Мои заявки{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">Мои заявки</h1>
+
+            <nav class="ticket-filters" aria-label="Фильтры заявок">
+                {% for value, label in ticket_filters.items() %}
+                <a
+                    class="ticket-filter{% if selected_filter == value %} ticket-filter--current{% endif %}"
+                    href="{{ url_for('my_tickets', filter=value, state=preview_state) }}"
+                    {% if selected_filter == value %}aria-current="true"{% endif %}
+                >{{ label }}</a>
+                {% endfor %}
+            </nav>
+
+            {% if tickets %}
+            <ul class="ticket-list">
+                {% for ticket in tickets %}
+                <li>
+                    <a class="ticket-card-link" href="{{ url_for('ticket_detail', ticket_id=ticket.id, filter=selected_filter) }}" aria-labelledby="ticket-{{ ticket.id }}-title">
+                        <article class="ticket-card" aria-labelledby="ticket-{{ ticket.id }}-title">
+                            <div class="ticket-card-main">
+                                <h2 class="ticket-card-title" id="ticket-{{ ticket.id }}-title">
+                                    <span class="ticket-number">№{{ ticket.id }}</span>
+                                    <span>{{ ticket.title or 'Заявка без названия' }}</span>
+                                </h2>
+                                <p class="ticket-location">Общежитие №{{ ticket.dormitory_number }}, блок {{ ticket.block_number }}</p>
+                            </div>
+                            <div class="ticket-card-meta">
+                                <span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>
+                                <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
+                            </div>
+                        </article>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="ticket-empty">
+                {% if not has_tickets %}
+                <h2>У вас пока нет заявок</h2>
+                <p>Создайте заявку, чтобы сообщить о проблеме</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('new_ticket') }}">Создать заявку</a>
+                {% elif selected_filter == 'active' %}
+                <h2>У вас нет активных заявок</h2>
+                <p>Завершенные заявки можно посмотреть во вкладке «Завершенные»</p>
+                {% else %}
+                <h2>У вас пока нет завершенных заявок</h2>
+                <p>После завершения работы заявки появятся здесь</p>
+                {% endif %}
+            </div>
+            {% endif %}
+{% endblock %}

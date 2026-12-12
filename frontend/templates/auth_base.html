@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <main class="auth-page{% block page_modifier %}{% endblock %}">
+        <section class="auth-card{% block card_modifier %}{% endblock %}" aria-labelledby="{% block heading_id %}login-title{% endblock %}">
+            <img
+                class="auth-logo"
+                src="{{ url_for('static', filename='images/spbu-logo.png') }}"
+                alt="Герб Санкт-Петербургского государственного университета"
+                width="68"
+                height="90"
+            >
+            {% block auth_content %}{% endblock %}
+        </section>
+    </main>
+{% endblock %}

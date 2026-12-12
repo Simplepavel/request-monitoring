@@ -1,0 +1,32 @@
+{% extends "ticket_detail.html" %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+{% endblock %}
+
+{% block workspace_navigation %}
+        {% include "_admin_navigation.html" %}
+{% endblock %}
+
+{% block ticket_back_label %}Заявки общежития{% endblock %}
+
+{% block ticket_sidebar %}
+                <aside class="admin-ticket-people" aria-label="Участники заявки">
+                    <section class="ticket-detail-assignee" aria-labelledby="author-title">
+                        <h2 id="author-title">Автор заявки</h2>
+                        <p>{{ ticket.author_name }}</p>
+                        <p class="admin-contact-email">{{ ticket.author_email }}</p>
+                    </section>
+                    <section class="ticket-detail-assignee" aria-labelledby="assignee-title">
+                        <h2 id="assignee-title">Исполнитель</h2>
+                        <p>{{ ticket.assignee_name or 'Еще не назначен' }}</p>
+                        {% if ticket.assignee_email %}<p class="admin-contact-email">{{ ticket.assignee_email }}</p>{% endif %}
+                    </section>
+                </aside>
+{% endblock %}
+
+{% block ticket_actions %}{% endblock %}
+{% block ticket_history %}{% endblock %}
+{% block ticket_dialogs %}{% endblock %}
+{% block scripts %}{% endblock %}

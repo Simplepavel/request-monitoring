@@ -1,0 +1,20 @@
+{% extends "executor_base.html" %}
+
+{% block title %}Доступные заявки{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">Доступные заявки</h1>
+            <p class="executor-intro">Здесь собраны заявки вашего общежития по вашей специальности. Сначала показаны самые старые.</p>
+
+            {% if tickets %}
+            {% with show_status=false %}
+            {% include "_executor_ticket_list.html" %}
+            {% endwith %}
+            {% else %}
+            <div class="ticket-empty">
+                <h2>Пока нет доступных заявок</h2>
+                <p>Новые заявки вашего общежития по вашей специальности появятся здесь</p>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('available_tickets') }}">Обновить список</a>
+            </div>
+            {% endif %}
+{% endblock %}

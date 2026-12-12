@@ -1,0 +1,116 @@
+{% extends "app_base.html" %}
+
+{% block title %}{{ form_title }}{% endblock %}
+
+{% block workspace_card_modifier %} workspace-card--ticket-form{% endblock %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='ticket-form.css') }}">
+{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">{{ form_title }}</h1>
+
+            {% if rejection_reason %}
+            {% include "_ticket_rejection.html" %}
+            {% endif %}
+
+            {% if form_checked %}
+            <p class="ticket-form-notice" role="status">Данные заполнены верно. Заявка пока не отправлена.</p>
+            {% endif %}
+
+            {% if errors %}
+            <p class="ticket-form-error-summary" role="alert">Проверьте выделенные поля. Остальные данные сохранены в форме.</p>
+            {% endif %}
+
+            <form class="ticket-form" action="{{ form_action }}" method="post" novalidate>
+                <div class="ticket-form-row">
+                    <label class="ticket-form-label" for="title">
+                        Название проблемы
+                        <span class="ticket-form-note" id="title-note">Необязательно</span>
+                    </label>
+                    <div class="ticket-form-control">
+                        <input class="ticket-input" type="text" id="title" name="title" value="{{ values.title }}" placeholder="Сломалась розетка" maxlength="255"
+                            aria-describedby="title-note{% if errors.title %} title-error{% endif %}"{% if errors.title %} aria-invalid="true"{% endif %}>
+                        {% if errors.title %}<p class="ticket-field-error" id="title-error">{{ errors.title }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <div class="ticket-form-location">
+                    <div class="ticket-form-location-field">
+                        <label class="ticket-form-label" for="dormitory-id">Общежитие</label>
+                        <div class="ticket-form-control">
+                            <select class="ticket-input ticket-select" id="dormitory-id" name="dormitory_id" required{% if errors.dormitory_id %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %}>
+                                <option value="" disabled{% if not values.dormitory_id %} selected{% endif %}>№</option>
+                                {% for dormitory in dormitories %}
+                                <option value="{{ dormitory.id }}"{% if values.dormitory_id == dormitory.id | string %} selected{% endif %}>{{ dormitory.number }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if errors.dormitory_id %}<p class="ticket-field-error" id="dormitory-error">{{ errors.dormitory_id }}</p>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ticket-form-location-field">
+                        <label class="ticket-form-label" for="block-number">Номер блока</label>
+                        <div class="ticket-form-control">
+                            <input class="ticket-input ticket-number-input" type="number" id="block-number" name="block_number" value="{{ values.block_number }}" placeholder="305" min="101" max="2147483647" step="1" inputmode="numeric" required{% if errors.block_number %} aria-invalid="true" aria-describedby="block-error"{% endif %}>
+                            {% if errors.block_number %}<p class="ticket-field-error" id="block-error">{{ errors.block_number }}</p>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="ticket-form-location-field">
+                        <label class="ticket-form-label" for="room-letter">
+                            Комната
+                            <span class="ticket-form-note" id="room-note">Необязательно</span>
+                        </label>
+                        <div class="ticket-form-control">
+                            <select class="ticket-input ticket-select" id="room-letter" name="room_letter" aria-describedby="room-note{% if errors.room_letter %} room-error{% endif %}"{% if errors.room_letter %} aria-invalid="true"{% endif %}>
+                                <option value=""{% if not values.room_letter %} selected{% endif %}>Не указана</option>
+                                <option value="а"{% if values.room_letter == 'а' %} selected{% endif %}>А</option>
+                                <option value="б"{% if values.room_letter == 'б' %} selected{% endif %}>Б</option>
+                            </select>
+                            {% if errors.room_letter %}<p class="ticket-field-error" id="room-error">{{ errors.room_letter }}</p>{% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ticket-form-row">
+                    <label class="ticket-form-label" for="location-description">
+                        Уточнение места
+                        <span class="ticket-form-note" id="location-note">Необязательно</span>
+                    </label>
+                    <div class="ticket-form-control">
+                        <input class="ticket-input" type="text" id="location-description" name="location_description" value="{{ values.location_description }}" placeholder="Розетка возле холодильника" maxlength="255"
+                            aria-describedby="location-note{% if errors.location_description %} location-error{% endif %}"{% if errors.location_description %} aria-invalid="true"{% endif %}>
+                        {% if errors.location_description %}<p class="ticket-field-error" id="location-error">{{ errors.location_description }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <div class="ticket-form-row">
+                    <label class="ticket-form-label" for="position-id">Специальность<br>исполнителя</label>
+                    <div class="ticket-form-control">
+                        <select class="ticket-input ticket-select" id="position-id" name="position_id" required{% if errors.position_id %} aria-invalid="true" aria-describedby="position-error"{% endif %}>
+                            <option value="" disabled{% if not values.position_id %} selected{% endif %}>Выберите специальность</option>
+                            {% for position in positions %}
+                            <option value="{{ position.id }}"{% if values.position_id == position.id | string %} selected{% endif %}>{{ position.label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.position_id %}<p class="ticket-field-error" id="position-error">{{ errors.position_id }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <div class="ticket-form-row ticket-form-row--description">
+                    <label class="ticket-form-label" for="description">Описание проблемы</label>
+                    <div class="ticket-form-control">
+                        <textarea class="ticket-input ticket-textarea" id="description" name="description" placeholder="Розетка искрит при подключении прибора" required{% if errors.description %} aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ values.description }}</textarea>
+                        {% if errors.description %}<p class="ticket-field-error" id="description-error">{{ errors.description }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <div class="ticket-form-actions">
+                    <button class="workspace-button workspace-button--primary" type="submit">{{ submit_label }}</button>
+                    <a class="workspace-button workspace-button--secondary" href="{{ cancel_url }}">Отмена</a>
+                </div>
+            </form>
+{% endblock %}

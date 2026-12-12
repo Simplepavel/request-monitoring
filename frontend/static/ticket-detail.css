@@ -1,0 +1,399 @@
+.workspace-card--ticket-detail {
+    display: flex;
+    flex-direction: column;
+    min-height: 780px;
+    padding-top: 48px;
+    padding-bottom: 48px;
+}
+
+.ticket-detail-back {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 24px;
+    color: #8A3428;
+    font-size: 22px;
+    line-height: 28px;
+    text-decoration: none;
+}
+
+.ticket-detail-back:hover .ticket-detail-back-label {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.ticket-detail-back:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
+.ticket-detail-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.ticket-detail-heading-main {
+    min-width: 0;
+}
+
+.ticket-detail-heading .workspace-title {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ticket-detail-number {
+    white-space: nowrap;
+}
+
+.ticket-detail-created {
+    margin: 12px 0 0;
+    color: #60666F;
+    font-size: 20px;
+    line-height: 26px;
+}
+
+.ticket-detail-status {
+    flex-shrink: 0;
+    min-width: 128px;
+    max-width: 320px;
+    padding: 8px 20px;
+    background-color: #EBEBEB;
+    border-radius: 100px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 26px;
+    text-align: center;
+}
+
+.ticket-detail-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    align-items: start;
+    gap: 48px;
+    margin-top: 48px;
+}
+
+.ticket-detail-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 28px 40px;
+    min-width: 0;
+    margin: 0;
+}
+
+.ticket-detail-field {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ticket-detail-field--wide {
+    grid-column: 1 / -1;
+}
+
+.ticket-detail-field dt {
+    margin-bottom: 8px;
+    color: #60666F;
+    font-size: 20px;
+    line-height: 26px;
+}
+
+.ticket-detail-field dd {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.ticket-detail-field .ticket-detail-description {
+    font-weight: 400;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+.ticket-detail-assignee {
+    padding: 24px;
+    background-color: #EBEBEB;
+    border-radius: 22px;
+    overflow-wrap: anywhere;
+}
+
+.ticket-detail-assignee h2 {
+    margin: 0 0 14px;
+    color: #60666F;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 26px;
+}
+
+.ticket-detail-assignee p {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.ticket-detail-history {
+    margin-top: 48px;
+}
+
+.ticket-detail-history h2 {
+    margin: 0 0 20px;
+    color: #8A3428;
+    font-size: 28px;
+    line-height: 36px;
+}
+
+.ticket-history-list {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ticket-history-event {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px 20px;
+}
+
+.ticket-history-event > time {
+    color: #60666F;
+    font-size: 20px;
+    line-height: 28px;
+}
+
+.ticket-history-event-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ticket-history-event-content p {
+    margin: 0;
+    font-size: 22px;
+    line-height: 28px;
+}
+
+.ticket-history-event-content .ticket-history-comment {
+    margin-top: 8px;
+    color: #60666F;
+    font-size: 20px;
+    white-space: pre-wrap;
+}
+
+.ticket-history-empty {
+    margin: 0;
+    color: #60666F;
+    font-size: 20px;
+}
+
+.ticket-confirmation {
+    margin-top: 32px;
+}
+
+.ticket-confirmation-note {
+    margin: 0 0 20px;
+    color: #60666F;
+    font-size: 22px;
+    line-height: 1.4;
+}
+
+.ticket-confirmation-actions,
+.ticket-return-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 20px;
+    margin: 0;
+}
+
+.ticket-confirmation-actions .workspace-button,
+.ticket-return-actions .workspace-button {
+    cursor: pointer;
+}
+
+.ticket-confirmation-actions .workspace-button {
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 20px;
+}
+
+.ticket-action-secondary {
+    color: #60666F;
+    background-color: #EBEBEB;
+    border: 1px solid #60666F;
+}
+
+.ticket-confirmation-actions .workspace-button:hover,
+.ticket-return-actions .workspace-button:hover {
+    filter: brightness(0.95);
+}
+
+.ticket-action-notice {
+    margin: 24px 0 0;
+    padding: 12px 18px;
+    color: #8A3428;
+    background-color: rgba(138, 52, 40, 0.1);
+    border-radius: 16px;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.ticket-action-notice--error {
+    border: 1px solid #8A3428;
+}
+
+html.ticket-dialog-open {
+    overflow: hidden;
+}
+
+.ticket-return-dialog {
+    width: 520px;
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 32px;
+    overflow: auto;
+    color: #1E1E1E;
+    background-color: #FFFFFF;
+    border: 0;
+    border-radius: 28px;
+    box-shadow: 0 8px 32px rgba(138, 52, 40, 0.35);
+    font: inherit;
+}
+
+.ticket-return-dialog::backdrop {
+    background-color: rgba(30, 30, 30, 0.35);
+}
+
+.ticket-return-dialog h2 {
+    margin: 0 0 16px;
+    color: #8A3428;
+    font-size: 28px;
+    line-height: 1.2;
+}
+
+.ticket-return-description {
+    margin: 0 0 24px;
+    color: #60666F;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.ticket-return-label {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 26px;
+}
+
+.ticket-return-note {
+    margin: 4px 0 8px;
+    color: #60666F;
+    font-size: 16px;
+}
+
+.ticket-return-dialog textarea {
+    display: block;
+    width: 100%;
+    min-height: 120px;
+    padding: 12px 16px;
+    resize: vertical;
+    color: #1E1E1E;
+    background-color: #EBEBEB;
+    border: 1px solid #60666F;
+    border-radius: 18px;
+    font: inherit;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.ticket-return-dialog textarea::placeholder {
+    color: #60666F;
+    opacity: 0.65;
+}
+
+.ticket-return-dialog textarea:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 3px;
+}
+
+.ticket-return-dialog textarea[aria-invalid="true"] {
+    border: 2px solid #8A3428;
+}
+
+.ticket-return-error {
+    margin: 8px 0 0;
+    color: #8A3428;
+    font-size: 16px;
+    line-height: 1.3;
+}
+
+.ticket-return-actions {
+    margin-top: 24px;
+}
+
+.ticket-return-actions .workspace-button {
+    min-height: 46px;
+    padding: 8px 24px;
+    font-size: 22px;
+}
+
+@media (max-width: 900px) {
+    .workspace-card--ticket-detail {
+        min-height: 0;
+        padding-top: 36px;
+        padding-bottom: 40px;
+    }
+
+    .ticket-detail-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+        margin-top: 40px;
+    }
+
+    .ticket-detail-history {
+        margin-top: 40px;
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .ticket-detail-status {
+        max-width: 100%;
+    }
+
+    .ticket-detail-heading {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .ticket-detail-info {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+
+    .ticket-detail-field dd,
+    .ticket-detail-assignee p {
+        font-size: 22px;
+    }
+
+    .ticket-history-event {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .ticket-confirmation-actions .workspace-button,
+    .ticket-return-actions .workspace-button {
+        width: 100%;
+    }
+
+    .ticket-return-dialog {
+        padding: 24px;
+        border-radius: 24px;
+    }
+}
