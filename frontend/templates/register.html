@@ -34,16 +34,16 @@
                 </div>
 
                 <div class="auth-field">
-                    <label class="auth-label" for="patronymic">
-                        Отчество <span class="auth-field-note" id="patronymic-note">Необязательно</span>
+                    <label class="auth-label" for="middle_name">
+                        Отчество <span class="auth-field-note" id="middle_name-note">Необязательно</span>
                     </label>
                     <input
                         type="text"
-                        id="patronymic"
-                        name="patronymic"
+                        id="middle_name"
+                        name="middle_name"
                         placeholder="Введите отчество"
                         autocomplete="additional-name"
-                        aria-describedby="patronymic-note"
+                        aria-describedby="middle_name-note"
                     >
                 </div>
 
@@ -94,7 +94,7 @@
                     >
                 </div>
 
-                <button class="auth-submit" type="button">Зарегистрироваться</button>
+                <button class="auth-submit" type="submit">Зарегистрироваться</button>
 
                 <p class="auth-login">Уже есть аккаунт? <a class="auth-link" href="{{ url_for('login') }}">Войти</a></p>
             </form>

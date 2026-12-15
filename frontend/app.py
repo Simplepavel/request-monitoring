@@ -97,8 +97,23 @@ def login():
     )
 
 
-@app.get("/register")
+@app.route("/register", methods=["GET","POST"])
 def register():
+    if request.method == "POST":
+        last_name = request.form.get("last_name")
+        first_name = request.form.get("first_name")
+        middle_name = request.form.get("middle_name")
+        phone = request.form.get("phone")
+        email = request.form.get("email")
+        password = request.form.get("password")
+        payload = {
+            "last_name": last_name,
+            "first_name": first_name,
+            "middle_name": middle_name,
+            "phone": phone,
+            "email": email,
+            "password": password
+        }
     return render_template(
         "register.html",
         email_exists=request.args.get("state") == "email-exists",
