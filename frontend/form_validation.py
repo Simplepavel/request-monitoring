@@ -27,7 +27,7 @@ def validate_ticket_form(values, dormitories, positions):
         except ValueError:
             errors["block_number"] = "Слишком большой номер блока"
         else:
-            # Как в Go: первая часть — этаж, последние две цифры — блок от 01 до 99.
+            #первая часть - этаж, последние две цифры - блок от 01 до 99
             if block_number < 101 or block_number % 100 == 0:
                 errors["block_number"] = "Укажите этаж и блок от 01 до 99, например 305"
             elif block_number > 2_147_483_647:
@@ -44,5 +44,12 @@ def validate_ticket_form(values, dormitories, positions):
 
     if not values["description"]:
         errors["description"] = "Опишите, что произошло"
-
+    elif len(values["description"]) > 5000:
+        errors["description"] = "Описание должно содержать не более 5000 символов"
     return errors
+
+def ticket_payload(values):
+    payload = {name: values[name] for name in TICKET_FORM_FIELDS}
+    for name in ("dormitory_id", "block_number", "position_id"):
+        payload[name] = int(payload[name])
+    return payload

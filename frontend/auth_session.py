@@ -47,6 +47,15 @@ def _login_required(message="Сессия истекла. Войдите сно�
     return redirect(url_for("login"), code=303)
 
 
+def check_api_access(response):
+    """Токен может истечь между проверкой /auth/me и запросом к заявкам."""
+    if response is not None:
+        if response.status_code == 401:
+            abort(_login_required())
+        if response.status_code in (403, 404):
+            abort(response.status_code)
+
+
 def _required_role():
     if request.blueprint == "super_admin":
         return "super_admin"

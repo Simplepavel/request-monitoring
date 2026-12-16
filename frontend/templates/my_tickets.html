@@ -4,12 +4,15 @@
 
 {% block page_content %}
             <h1 class="workspace-title" id="page-title">Мои заявки</h1>
+            {% for message in get_flashed_messages(category_filter=['ticket_created']) %}
+            <p role="status">{{ message }}</p>
+            {% endfor %}
 
             <nav class="ticket-filters" aria-label="Фильтры заявок">
                 {% for value, label in ticket_filters.items() %}
                 <a
                     class="ticket-filter{% if selected_filter == value %} ticket-filter--current{% endif %}"
-                    href="{{ url_for('my_tickets', filter=value, state=preview_state) }}"
+                    href="{{ url_for('my_tickets', filter=value) }}"
                     {% if selected_filter == value %}aria-current="true"{% endif %}
                 >{{ label }}</a>
                 {% endfor %}

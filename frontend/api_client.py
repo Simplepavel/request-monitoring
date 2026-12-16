@@ -13,14 +13,15 @@ def _get(endpoint, token=None):
     except requests.exceptions.RequestException:
         return None
 
-def _post(endpoint, payload):
+def _post(endpoint, payload, token=None, timeout=5):
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     try:
         return requests.post(
-            f"{API_BASE_URL}{endpoint}", json=payload, timeout=5, allow_redirects=False
+            f"{API_BASE_URL}{endpoint}", json=payload, headers=headers,
+            timeout=timeout, allow_redirects=False,
         )
     except requests.exceptions.RequestException:
         return None
-
 
 def get_health():
     return _get("/health")
@@ -53,3 +54,25 @@ def read_access_token(response):
 
 def get_current_user(token):
     return _get("/auth/me", token)
+
+# до 20 сек на создание приоритета
+def create_ticket(token, payload):
+    return _post("/tickets", payload, token, timeout=(5, 25))
+
+def get_my_tickets(token):
+    return _get("/tickets/my", token)
+
+def get_ticket(token, ticket_id):
+    return _get(f"/tickets/{ticket_id}", token)
+
+def get_ticket_history(token, ticket_id):
+    return _get(f"/tickets/{ticket_id}/history", token)
+
+def confirm_ticket(token, ticket_id):
+    return _post(f"/tickets/{ticket_id}/confirm", None, token)
+
+def return_ticket(token, ticket_id, comment):
+    return _post(f"/tickets/{ticket_id}/return", {"comment": comment}, token)
+
+def resubmit_ticket(token, ticket_id, payload):
+    return _post(f"/tickets/{ticket_id}/resubmit", payload, token, timeout=(5, 25))

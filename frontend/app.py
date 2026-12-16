@@ -5,22 +5,16 @@ from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, flash, g, get_flashed_messages, redirect, render_template, request, url_for
 
+import api_client
 from admin_executors import admin_executors
 from admin_preview import current_admin_profile
 from api_client import login_user, read_access_token, register_user
-from auth_session import check_session, clear_session, start_session
+from auth_session import check_api_access, check_session, clear_session, start_session
 from demo_data import (
     DEMO_ADMIN_TICKETS,
-    DEMO_AWAITING_CONFIRMATION_EVENTS,
     DEMO_CURRENT_USER,
-    DEMO_DORMITORIES,
     DEMO_EXECUTOR,
     DEMO_POSITIONS,
-    DEMO_REJECTED_BY_EXECUTOR_EVENTS,
-    DEMO_TICKET_ASSIGNEES,
-    DEMO_TICKET_FORM,
-    DEMO_TICKET_HISTORY,
-    DEMO_TICKETS,
 )
 from executor_preview import (
     EXECUTOR_TRANSITIONS,
@@ -30,7 +24,7 @@ from executor_preview import (
     save_executor_preview,
 )
 from error_pages import error_pages
-from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
+from form_validation import TICKET_FORM_FIELDS, ticket_payload, validate_ticket_form
 from super_admin import super_admin
 
 app = Flask(__name__)
@@ -241,7 +235,6 @@ def _admin_filter_values():
 
 def _admin_demo_tickets():
     admin = current_admin_profile()
-    # Отражаем действия из кабинета исполнителя в этой же демонстрационной сессии.
     tickets = [ticket.copy() for ticket in DEMO_ADMIN_TICKETS]
     fields = (
         "id", "dormitory_number", "block_number", "room_letter", "location_description",
@@ -313,17 +306,68 @@ def admin_ticket_detail(ticket_id):
     )
 
 
+POSITION_LABELS = {
+    "plumber": "Сантехник",
+    "electrician": "Электрик",
+    "locksmith": "Слесарь",
+}
+
+
+def _selected_filter():
+    value = request.args.get("filter", "all")
+    return value if value in TICKET_FILTERS else "all"
+
+
+def _read_json(response):
+    if response is None:
+        return None
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
+def _positive_id(value):
+    return type(value) is int and value > 0
+
+
+def _ticket_data(response):
+    check_api_access(response)
+    if response is None or response.status_code != 200:
+        abort(502)
+    return _read_json(response)
+
+
+def _local_time(value):
+    try:
+        date = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        abort(502)
+    if date.tzinfo is None:
+        abort(502)
+    return date.astimezone(ZoneInfo("Europe/Moscow")).isoformat()
+
+
+def _prepare_ticket(ticket):
+    if not isinstance(ticket, dict) or not _positive_id(ticket.get("id")):
+        abort(502)
+    if not all(_positive_id(ticket.get(key)) for key in ("dormitory_number", "block_number")):
+        abort(502)
+    if not all(isinstance(ticket.get(key), str) for key in ("title", "status")):
+        abort(502)
+    ticket["created_at"] = _local_time(ticket.get("created_at"))
+
+
 @app.get("/tickets/my")
 def my_tickets():
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in TICKET_FILTERS:
-        selected_filter = "all"
+    selected_filter = _selected_filter()
+    tickets = _ticket_data(api_client.get_my_tickets(g.access_token))
+    if not isinstance(tickets, list):
+        abort(502)
+    for ticket in tickets:
+        _prepare_ticket(ticket)
 
-    preview_state = "empty" if request.args.get("state") == "empty" else None
-    tickets = [] if preview_state else DEMO_TICKETS
     has_tickets = bool(tickets)
-
-    # В текущей схеме только completed является конечным статусом.
     if selected_filter == "active":
         tickets = [ticket for ticket in tickets if ticket["status"] != "completed"]
     elif selected_filter == "completed":
@@ -336,14 +380,12 @@ def my_tickets():
         selected_filter=selected_filter,
         ticket_filters=TICKET_FILTERS,
         status_labels=TICKET_STATUS_LABELS,
-        preview_state=preview_state,
     )
 
 
 @app.get("/executor/tickets/available")
 def available_tickets():
     preview_state = "empty" if request.args.get("state") == "empty" else None
-    # В API очередь уже ограничена общежитием и специальностью исполнителя.
     tickets = [record["ticket"] for record in load_executor_preview().values()
                if can_executor_act(record["ticket"], "accept")]
     tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
@@ -357,7 +399,6 @@ def assigned_tickets():
         selected_filter = "all"
 
     preview_state = "empty" if request.args.get("state") == "empty" else None
-    # GET /tickets/assigned возвращает только текущие заявки этого исполнителя.
     tickets = [record["ticket"] for record in load_executor_preview().values()
                if record["ticket"]["assignee_id"] == DEMO_EXECUTOR["user_id"]
                and record["ticket"]["status"] in ASSIGNED_TICKET_FILTERS]
@@ -472,106 +513,36 @@ def executor_ticket_detail(ticket_id):
     ), response_status
 
 
-@app.route("/tickets/new", methods=["GET", "POST"])
-def new_ticket():
-    values = dict.fromkeys(TICKET_FORM_FIELDS, "")
-    errors = {}
-    form_checked = False
-
-    if request.method == "POST":
-        values = {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
-        errors = validate_ticket_form(values, DEMO_DORMITORIES, DEMO_POSITIONS)
-        # Пока проверяем только форму: заявки не сохраняются и не отправляются в API.
-        form_checked = not errors
-    elif request.args.get("state") == "filled":
-        values.update(DEMO_TICKET_FORM)
-
-    return render_template(
-        "new_ticket.html",
-        form_title="Создание заявки",
-        form_action=url_for("new_ticket"),
-        submit_label="Отправить заявку",
-        cancel_url=url_for("my_tickets"),
-        rejection_reason="",
-        values=values,
-        errors=errors,
-        form_checked=form_checked,
-        dormitories=DEMO_DORMITORIES,
-        positions=DEMO_POSITIONS,
-    ), 400 if errors else 200
-
-
-def _get_demo_ticket(ticket_id):
-    source = next(
-        (ticket for ticket in DEMO_TICKETS if ticket["id"] == ticket_id),
-        None,
-    )
-    if source is None:
+def _resident_ticket(ticket_id):
+    if not 0 < ticket_id <= 2**63 - 1:
         abort(404)
-
-    ticket = {**source, **DEMO_TICKET_ASSIGNEES[ticket_id]}
-    history = [event.copy() for event in DEMO_TICKET_HISTORY.get(ticket_id, [])]
-    preview_state = None
-    preview_events = {
-        "awaiting-confirmation": DEMO_AWAITING_CONFIRMATION_EVENTS,
-        "rejected-by-executor": DEMO_REJECTED_BY_EXECUTOR_EVENTS,
-    }
-    requested_state = request.args.get("state")
-    event = preview_events.get(requested_state, {}).get(ticket_id)
-    if event:
-        preview_state = requested_state
-        event = event.copy()
-        history.append(event)
-        ticket["status"] = event["to_status"]
-
-    return ticket, history, preview_state
+    ticket = _ticket_data(api_client.get_ticket(g.access_token, ticket_id))
+    _prepare_ticket(ticket)
+    if not _positive_id(ticket.get("author_id")):
+        abort(502)
+    if ticket.get("assignee_id") is not None and not _positive_id(ticket["assignee_id"]):
+        abort(502)
+    if ticket["id"] != ticket_id or ticket["author_id"] != g.user["user_id"]:
+        abort(404)
+    for key in ("position_name", "description", "room_letter", "location_description"):
+        if not isinstance(ticket.get(key), str):
+            abort(502)
+    return ticket
 
 
-@app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
-def ticket_detail(ticket_id):
-    ticket, history, preview_state = _get_demo_ticket(ticket_id)
-    action_notice = ""
-    action_error = ""
-    return_error = ""
-    return_comment = ""
-    response_status = 200
-    if request.method == "POST":
-        action = request.form.get("action", "")
-        return_comment = request.form.get("comment", "").strip()
-        if action not in ("confirm", "return"):
-            action_error = "Неизвестное действие с заявкой"
-            response_status = 400
-        elif ticket["status"] != "awaiting_confirmation":
-            action_error = "Эта заявка сейчас не ожидает подтверждения"
-            response_status = 409
-        elif action == "return" and not return_comment:
-            return_error = "Напишите, что нужно исправить"
-            response_status = 400
-        else:
-            # Меняем только копию для просмотра результата. API и общие примеры не меняются.
-            target_status = "completed" if action == "confirm" else "rejected_by_customer"
-            history.append({
-                "from_status": ticket["status"],
-                "to_status": target_status,
-                "changed_by": DEMO_CURRENT_USER["user_id"],
-                "comment": return_comment if action == "return" else "",
-                "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
-            })
-            ticket["status"] = target_status
-            action_notice = (
-                "Выполнение подтверждено."
-                if action == "confirm"
-                else "Заявка возвращена на доработку."
-            )
-
-    return _render_ticket_detail(
-        ticket, history, preview_state,
-        action_notice=action_notice,
-        action_error=action_error,
-        return_error=return_error,
-        return_comment=return_comment,
-        response_status=response_status,
-    )
+def _ticket_history(ticket_id):
+    history = _ticket_data(api_client.get_ticket_history(g.access_token, ticket_id))
+    if not isinstance(history, list):
+        abort(502)
+    for event in history:
+        if not isinstance(event, dict) or not all(
+            isinstance(event.get(key), str) for key in ("from_status", "to_status", "comment")
+        ):
+            abort(502)
+        if event.get("changed_by") is not None and not _positive_id(event["changed_by"]):
+            abort(502)
+        event["changed_at"] = _local_time(event.get("changed_at"))
+    return history
 
 
 def _rejection_reason(history):
@@ -582,117 +553,185 @@ def _rejection_reason(history):
     )
 
 
-def _render_ticket_detail(
-    ticket, history, preview_state,
-    action_notice="", action_error="", return_error="", return_comment="",
-    response_status=200,
-):
-    position_label = next(
-        (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
-        "Не указана",
-    )
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in TICKET_FILTERS:
-        selected_filter = "all"
+def _options(response, key):
+    if response is None or response.status_code != 200:
+        return []
+    items = _read_json(response)
+    if not isinstance(items, list):
+        return []
+    for item in items:
+        if not isinstance(item, dict) or not _positive_id(item.get("id")):
+            return []
+        if key == "number" and not _positive_id(item.get("number")):
+            return []
+        if key == "name":
+            name = item.get("name")
+            if not isinstance(name, str) or not name.strip():
+                return []
+            item["label"] = POSITION_LABELS.get(name, name)
+    return items
 
-    navigation = {
-        "ticket_id": ticket["id"],
-        "filter": selected_filter,
-        "state": preview_state,
-    }
+
+def _form_values(ticket, dormitories, positions):
+    if request.method == "POST":
+        return {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
+    if ticket is None:
+        return dict.fromkeys(TICKET_FORM_FIELDS, "")
+    values = {name: str(ticket.get(name) or "") for name in TICKET_FORM_FIELDS}
+    values["dormitory_id"] = next(
+        (str(d["id"]) for d in dormitories if d["number"] == ticket["dormitory_number"]), ""
+    )
+    values["position_id"] = next(
+        (str(p["id"]) for p in positions if p["name"] == ticket["position_name"]), ""
+    )
+    return values
+
+
+def _submission_error(response, *, calculates_priority=False):
+    if response is None:
+        return "Ответ не получен. Перед повторной отправкой проверьте «Мои заявки».", 502
+    if response.status_code == 400:
+        return "Сервер отклонил данные. Проверьте поля заявки.", 400
+    if response.status_code == 409:
+        return "Статус заявки изменился. Откройте её заново.", 409
+    if calculates_priority and response.status_code == 503:
+        return "Не удалось определить приоритет заявки. Попробуйте позже.", 503
+    return "Не удалось подтвердить отправку. Проверьте «Мои заявки».", 502
+
+
+def _ticket_form(ticket=None, rejection_reason=""):
+    editing = ticket is not None
+    ticket_id = ticket["id"] if editing else None
+    if editing:
+        navigation = {"ticket_id": ticket_id, "filter": _selected_filter()}
+        cancel_url = url_for("ticket_detail", **navigation)
+        form_action = url_for("edit_ticket", **navigation)
+    else:
+        cancel_url = url_for("my_tickets")
+        form_action = url_for("new_ticket")
+
+    dormitories = _options(api_client.get_dormitories(), "number")
+    positions = _options(api_client.get_positions(), "name")
+    values = _form_values(ticket, dormitories, positions)
+    errors = {}
+    form_error = ""
+    status = 200
+    if not dormitories or not positions:
+        form_error = "Не удалось загрузить список общежитий или специальностей. Заявка не отправлена."
+        status = 502
+    elif request.method == "POST" and "reload_options" not in request.form:
+        errors = validate_ticket_form(values, dormitories, positions)
+        if errors:
+            status = 400
+        else:
+            payload = ticket_payload(values)
+            if editing:
+                response = api_client.resubmit_ticket(g.access_token, ticket_id, payload)
+            else:
+                response = api_client.create_ticket(g.access_token, payload)
+            check_api_access(response)
+            if response is not None and response.status_code == (204 if editing else 201):
+                if editing:
+                    flash("Заявка отправлена повторно и ожидает принятия.", f"ticket_action_{ticket_id}")
+                    return redirect(cancel_url, code=303)
+                created = _read_json(response)
+                number = created.get("id") if isinstance(created, dict) else None
+                label = f"Заявка №{number}" if _positive_id(number) else "Заявка"
+                flash(f"{label} создана и ожидает принятия.", "ticket_created")
+                return redirect(url_for("my_tickets"), code=303)
+            form_error, status = _submission_error(response, calculates_priority=True)
+
     return render_template(
-        "ticket_detail.html",
-        ticket=ticket,
-        position_label=position_label,
-        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
-        history=history,
-        history_labels=TICKET_HISTORY_LABELS,
-        history_actor_names={
-            person["assignee_id"]: person["assignee_name"]
-            for person in DEMO_TICKET_ASSIGNEES.values() if person["assignee_id"]
-        },
-        back_url=url_for("my_tickets", filter=selected_filter),
-        detail_url=url_for("ticket_detail", **navigation),
-        edit_url=(
-            url_for("edit_ticket", **navigation)
-            if ticket["status"] == "rejected_by_executor" else None
-        ),
-        rejection_reason=(
-            _rejection_reason(history) if ticket["status"] == "rejected_by_executor" else ""
-        ),
-        action_notice=action_notice,
-        action_error=action_error,
-        return_error=return_error,
-        return_comment=return_comment,
-    ), response_status
+        "new_ticket.html",
+        form_title=f"Редактирование заявки №{ticket_id}" if editing else "Создание заявки",
+        form_action=form_action,
+        submit_label="Отправить повторно" if editing else "Отправить заявку",
+        cancel_url=cancel_url,
+        rejection_reason=rejection_reason,
+        edit_url=None,
+        values=values,
+        errors=errors,
+        form_error=form_error,
+        dormitories=dormitories,
+        positions=positions,
+    ), status
+
+
+@app.route("/tickets/new", methods=["GET", "POST"])
+def new_ticket():
+    return _ticket_form()
 
 
 @app.route("/tickets/<int:ticket_id>/edit", methods=["GET", "POST"])
 def edit_ticket(ticket_id):
-    ticket, history, preview_state = _get_demo_ticket(ticket_id)
+    ticket = _resident_ticket(ticket_id)
     if ticket["status"] != "rejected_by_executor":
         return _render_ticket_detail(
-            ticket, history, preview_state,
-            action_error="Редактировать и отправить повторно можно только заявку, отклоненную исполнителем.",
+            ticket, action_error="Повторно отправить можно только отклонённую заявку.",
             response_status=409,
         )
+    return _ticket_form(ticket, _rejection_reason(_ticket_history(ticket_id)))
 
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in TICKET_FILTERS:
-        selected_filter = "all"
-    navigation = {"ticket_id": ticket_id, "filter": selected_filter, "state": preview_state}
-    values = {name: str(ticket.get(name) or "") for name in TICKET_FORM_FIELDS}
-    values["dormitory_id"] = next(
-        (str(item["id"]) for item in DEMO_DORMITORIES
-         if item["number"] == ticket["dormitory_number"]), "",
+
+@app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
+def ticket_detail(ticket_id):
+    ticket = _resident_ticket(ticket_id)
+    if request.method != "POST":
+        return _render_ticket_detail(ticket)
+
+    action = request.form.get("action", "")
+    comment = request.form.get("comment", "").strip()
+    if action not in ("confirm", "return"):
+        return _render_ticket_detail(ticket, action_error="Неизвестное действие", response_status=400)
+    if ticket["status"] != "awaiting_confirmation":
+        return _render_ticket_detail(
+            ticket, action_error="Заявка сейчас не ожидает подтверждения.", response_status=409
+        )
+    if action == "return" and not comment:
+        return _render_ticket_detail(ticket, return_error="Напишите, что нужно исправить", response_status=400)
+
+    if action == "confirm":
+        response = api_client.confirm_ticket(g.access_token, ticket_id)
+        notice = "Выполнение подтверждено."
+    else:
+        response = api_client.return_ticket(g.access_token, ticket_id, comment)
+        notice = "Заявка возвращена на доработку."
+    check_api_access(response)
+    if response is not None and response.status_code == 204:
+        flash(notice, f"ticket_action_{ticket_id}")
+        return redirect(url_for("ticket_detail", ticket_id=ticket_id, filter=_selected_filter()), code=303)
+
+    message, status = _submission_error(response)
+    if status == 409:
+        ticket = _resident_ticket(ticket_id)
+    return _render_ticket_detail(
+        ticket, action_error=message, return_comment=comment, response_status=status,
     )
-    values["position_id"] = next(
-        (str(item["id"]) for item in DEMO_POSITIONS
-         if item["name"] == ticket["position_name"]), "",
-    )
-    errors = {}
-    if request.method == "POST":
-        values = {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
-        errors = validate_ticket_form(values, DEMO_DORMITORIES, DEMO_POSITIONS)
-        if not errors:
-            dormitory = next(item for item in DEMO_DORMITORIES if str(item["id"]) == values["dormitory_id"])
-            position = next(item for item in DEMO_POSITIONS if str(item["id"]) == values["position_id"])
-            ticket.update({
-                "title": values["title"],
-                "dormitory_number": dormitory["number"],
-                "block_number": int(values["block_number"]),
-                "room_letter": values["room_letter"],
-                "location_description": values["location_description"],
-                "position_name": position["name"],
-                "description": values["description"],
-                "status": "pending_review",
-                "assignee_id": None,
-                "assignee_name": "",
-                "finished_at": None,
-            })
-            history.append({
-                "from_status": "rejected_by_executor",
-                "to_status": "pending_review",
-                "changed_by": DEMO_CURRENT_USER["user_id"],
-                "comment": "",
-                "changed_at": datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds"),
-            })
-            return _render_ticket_detail(
-                ticket, history, preview_state,
-                action_notice="Заявка отправлена повторно и ожидает принятия.",
-            )
+
+
+def _render_ticket_detail(ticket, action_error="", return_error="", return_comment="", response_status=200):
+    history = _ticket_history(ticket["id"])
+    selected_filter = _selected_filter()
+    navigation = {"ticket_id": ticket["id"], "filter": selected_filter}
+    rejected = ticket["status"] == "rejected_by_executor"
+    actor_names = {}
+    if ticket.get("assignee_id") and ticket.get("assignee_name"):
+        actor_names[ticket["assignee_id"]] = ticket["assignee_name"]
 
     return render_template(
-        "new_ticket.html",
-        form_title=f"Редактирование заявки №{ticket_id}",
-        form_action=url_for("edit_ticket", **navigation),
-        submit_label="Отправить повторно",
-        cancel_url=url_for("ticket_detail", **navigation),
-        rejection_reason=_rejection_reason(history),
-        edit_url=None,
-        values=values,
-        errors=errors,
-        form_checked=False,
-        dormitories=DEMO_DORMITORIES,
-        positions=DEMO_POSITIONS,
-    ), 400 if errors else 200
+        "ticket_detail.html",
+        ticket=ticket,
+        position_label=POSITION_LABELS.get(ticket["position_name"], ticket["position_name"]),
+        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        history=history,
+        history_labels=TICKET_HISTORY_LABELS,
+        history_actor_names=actor_names,
+        back_url=url_for("my_tickets", filter=selected_filter),
+        detail_url=url_for("ticket_detail", **navigation),
+        edit_url=url_for("edit_ticket", **navigation) if rejected else None,
+        rejection_reason=_rejection_reason(history) if rejected else "",
+        action_notice=" ".join(get_flashed_messages(category_filter=[f"ticket_action_{ticket['id']}"])),
+        action_error=action_error,
+        return_error=return_error,
+        return_comment=return_comment,
+    ), response_status

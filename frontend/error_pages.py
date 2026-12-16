@@ -29,7 +29,7 @@ def _render_error(status_code):
     retry_url = None
     if status_code == 403:
         endpoint, return_label = "profile", "В профиль"
-    if status_code in (500, 503) and request.method in ("GET", "HEAD"):
+    if status_code in (500, 502, 503) and request.method in ("GET", "HEAD"):
         retry_url = quote("/" + request.path.lstrip("/"), safe="/")
         query = urlencode(list(request.args.items(multi=True)))
         if query:
@@ -42,6 +42,7 @@ def _render_error(status_code):
 
 
 @error_pages.app_errorhandler(403)
+@error_pages.app_errorhandler(502)
 @error_pages.app_errorhandler(503)
 def access_error(error):
     return _render_error(error.code)

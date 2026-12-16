@@ -19,6 +19,9 @@
             {% if error_code == 403 %}
             <h1 class="workspace-title" id="page-title">Недостаточно прав</h1>
             <p class="error-description">В профиле вы можете посмотреть доступные вам разделы.</p>
+            {% elif error_code == 502 %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить данные заявок</h1>
+            <p class="error-description">Проверьте список заявок перед повторной отправкой.</p>
             {% elif error_code == 503 %}
             <h1 class="workspace-title" id="page-title">Сервис временно недоступен</h1>
             <p class="error-description">Не удалось проверить сессию. Попробуйте позже.</p>
