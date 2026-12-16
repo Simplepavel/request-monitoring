@@ -13,16 +13,9 @@ from auth_session import check_api_access, check_session, clear_session, start_s
 from demo_data import (
     DEMO_ADMIN_TICKETS,
     DEMO_CURRENT_USER,
-    DEMO_EXECUTOR,
     DEMO_POSITIONS,
 )
-from executor_preview import (
-    EXECUTOR_TRANSITIONS,
-    can_executor_act,
-    current_executor_profile,
-    load_executor_preview,
-    save_executor_preview,
-)
+from executor_preview import load_executor_preview
 from error_pages import error_pages
 from form_validation import TICKET_FORM_FIELDS, ticket_payload, validate_ticket_form
 from super_admin import super_admin
@@ -383,29 +376,40 @@ def my_tickets():
     )
 
 
+def _executor_filter():
+    value = request.args.get("filter", "all")
+    return value if value in ASSIGNED_TICKET_FILTERS else "all"
+
+
+def _executor_tickets(*, available):
+    if available:
+        response = api_client.get_available_tickets(g.access_token)
+    else:
+        response = api_client.get_assigned_tickets(g.access_token)
+
+    tickets = _ticket_data(response)
+    if not isinstance(tickets, list):
+        abort(502)
+    for ticket in tickets:
+        if not isinstance(ticket, dict):
+            abort(502)
+        if available:
+            ticket["status"] = "pending_review"
+        _prepare_ticket(ticket)
+        _check_ticket_fields(ticket)
+    return tickets
+
+
 @app.get("/executor/tickets/available")
 def available_tickets():
-    preview_state = "empty" if request.args.get("state") == "empty" else None
-    tickets = [record["ticket"] for record in load_executor_preview().values()
-               if can_executor_act(record["ticket"], "accept")]
-    tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
-    return render_template("available_tickets.html", tickets=[] if preview_state else tickets)
+    tickets = _executor_tickets(available=True)
+    return render_template("available_tickets.html", tickets=tickets)
 
 
 @app.get("/executor/tickets/assigned")
 def assigned_tickets():
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in ASSIGNED_TICKET_FILTERS:
-        selected_filter = "all"
-
-    preview_state = "empty" if request.args.get("state") == "empty" else None
-    tickets = [record["ticket"] for record in load_executor_preview().values()
-               if record["ticket"]["assignee_id"] == DEMO_EXECUTOR["user_id"]
-               and record["ticket"]["status"] in ASSIGNED_TICKET_FILTERS]
-    tickets.sort(key=lambda ticket: datetime.fromisoformat(ticket["created_at"]))
-    profile = current_executor_profile()
-    if preview_state or not profile or not profile["is_active"] or not profile["account_active"]:
-        tickets = []
+    selected_filter = _executor_filter()
+    tickets = _executor_tickets(available=False)
     has_tickets = bool(tickets)
     if selected_filter != "all":
         tickets = [ticket for ticket in tickets if ticket["status"] == selected_filter]
@@ -417,89 +421,104 @@ def assigned_tickets():
         selected_filter=selected_filter,
         ticket_filters=ASSIGNED_TICKET_FILTERS,
         status_labels=TICKET_STATUS_LABELS,
-        preview_state=preview_state,
     )
+
+
+def _executor_ticket(ticket_id):
+    ticket = _ticket_details(ticket_id)
+    if ticket["assignee_id"] == g.user["user_id"]:
+        if ticket["status"] == "pending_review" or not isinstance(ticket.get("assignee_name"), str):
+            abort(502)
+        return ticket
+    if ticket["assignee_id"] is not None or ticket["status"] != "pending_review":
+        abort(404)
+    if ticket["author_id"] == g.user["user_id"] or {"admin", "super_admin"}.intersection(g.user["roles"]):
+        if not any(item["id"] == ticket_id for item in _executor_tickets(available=True)):
+            abort(404)
+    return ticket
+
+
+EXECUTOR_ACTIONS = {
+    "accept": ("pending_review", "Заявка принята в работу."),
+    "complete": ("in_progress", "Работа завершена. Ожидаем подтверждения жителя."),
+    "reject": ("in_progress", "Заявка отклонена. Причина передана жителю."),
+    "resume": ("rejected_by_customer", "Работа по заявке возобновлена."),
+}
+
+
+def _executor_action(ticket):
+    request.max_content_length = 1 << 20
+    action = request.form.get("action", "")
+    if action not in EXECUTOR_ACTIONS:
+        return _render_executor_ticket(ticket, action_error="Неизвестное действие с заявкой", status=400)
+
+    required_status, notice = EXECUTOR_ACTIONS[action]
+    if ticket["status"] != required_status:
+        abort(409)
+
+    ticket_id = ticket["id"]
+    if action == "reject":
+        comment = request.form.get("comment", "").strip()
+        if not comment:
+            return _render_executor_ticket(ticket, reject_error="Укажите причину отклонения", status=400)
+        response = api_client.reject_ticket(g.access_token, ticket_id, comment)
+    elif action == "accept":
+        response = api_client.accept_ticket(g.access_token, ticket_id)
+    elif action == "complete":
+        response = api_client.complete_ticket(g.access_token, ticket_id)
+    else:
+        response = api_client.resume_ticket(g.access_token, ticket_id)
+
+    check_api_access(response)
+    if response is None:
+        abort(502)
+    if response.status_code == 409:
+        abort(409)
+    if response.status_code == 400:
+        if action == "reject":
+            return _render_executor_ticket(
+                ticket, reject_comment=comment, reject_error="Проверьте причину отклонения", status=400
+            )
+        return _render_executor_ticket(ticket, action_error="Сервер отклонил действие с заявкой", status=400)
+    if response.status_code != 204:
+        abort(502)
+
+    flash(notice, f"executor-ticket-{ticket_id}")
+    return redirect(url_for(
+        "executor_ticket_detail", ticket_id=ticket_id, section="assigned",
+        filter="all" if action == "accept" else _executor_filter(),
+    ), code=303)
 
 
 @app.route("/executor/tickets/<int:ticket_id>", methods=["GET", "POST"])
 def executor_ticket_detail(ticket_id):
-    records = load_executor_preview()
-    record = records.get(ticket_id)
-    if record is None:
-        abort(404)
-    ticket, history = record["ticket"], record["history"]
-    if not (can_executor_act(ticket, "accept")
-            or ticket["assignee_id"] == DEMO_EXECUTOR["user_id"]):
-        abort(404)
-
-    section = request.args.get("section")
-    if section not in ("available", "assigned"):
-        section = "available" if ticket["status"] == "pending_review" else "assigned"
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in ASSIGNED_TICKET_FILTERS:
-        selected_filter = "all"
-    navigation = {"ticket_id": ticket_id, "section": section, "filter": selected_filter}
-    action_error = ""
-    reject_error = ""
-    reject_comment = ""
-    response_status = 200
-
+    ticket = _executor_ticket(ticket_id)
     if request.method == "POST":
-        request.max_content_length = 1 << 20
-        action = request.form.get("action", "")
-        reject_comment = request.form.get("comment", "").strip()
-        if action not in EXECUTOR_TRANSITIONS:
-            action_error, response_status = "Неизвестное действие с заявкой", 400
-        elif action == "reject" and not reject_comment:
-            if can_executor_act(ticket, "reject"):
-                reject_error = "Укажите причину отклонения"
-            else:
-                action_error = "Укажите причину отклонения"
-            response_status = 400
-        elif not can_executor_act(ticket, action):
-            action_error, response_status = "Это действие сейчас недоступно для заявки", 409
-        else:
-            changed_at = datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds")
-            target_status = EXECUTOR_TRANSITIONS[action][1]
-            history.append({
-                "from_status": ticket["status"], "to_status": target_status,
-                "changed_by": DEMO_EXECUTOR["user_id"],
-                "comment": reject_comment if action == "reject" else "",
-                "changed_at": changed_at,
-            })
-            ticket["status"] = target_status
-            ticket["finished_at"] = changed_at if action == "complete" else None
-            if action == "accept":
-                ticket.update(assignee_id=DEMO_EXECUTOR["user_id"], assignee_name=DEMO_EXECUTOR["name"])
-                navigation.update(section="assigned", filter="all")
-            save_executor_preview(records)
-            notices = {
-                "accept": "Заявка принята в работу.",
-                "complete": "Работа завершена. Заявка ожидает подтверждения жителя.",
-                "reject": "Заявка отклонена. Причина передана жителю.",
-                "resume": "Работа по заявке возобновлена.",
-            }
-            flash(notices[action], f"executor-ticket-{ticket_id}")
-            return redirect(url_for("executor_ticket_detail", **navigation), code=303)
+        return _executor_action(ticket)
+    return _render_executor_ticket(ticket)
 
-    position_label = next(
-        (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
-        "Не указана",
-    )
+
+def _render_executor_ticket(ticket, *, action_error="", reject_error="", reject_comment="", status=200):
+    ticket_id = ticket["id"]
+    assigned = ticket["assignee_id"] == g.user["user_id"]
+    section = "assigned" if assigned else "available"
+    selected_filter = _executor_filter()
+    history = _ticket_history(ticket_id) if assigned else []
+    position = ticket["position_name"]
     return render_template(
         "executor_ticket_detail.html",
         ticket=ticket,
-        executor=DEMO_EXECUTOR,
+        executor=g.user,
         executor_section=section,
-        back_label="Доступные заявки" if section == "available" else "Принятые заявки",
-        back_url=(url_for("available_tickets") if section == "available"
-                  else url_for("assigned_tickets", filter=selected_filter)),
-        detail_url=url_for("executor_ticket_detail", **navigation),
-        position_label=position_label,
+        back_label="Принятые заявки" if assigned else "Доступные заявки",
+        back_url=(url_for("assigned_tickets", filter=selected_filter) if assigned
+                  else url_for("available_tickets")),
+        detail_url=url_for("executor_ticket_detail", ticket_id=ticket_id, section=section, filter=selected_filter),
+        position_label=POSITION_LABELS.get(position, position),
         status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
         history=history,
         history_labels=TICKET_HISTORY_LABELS,
-        history_actor_names={DEMO_EXECUTOR["user_id"]: DEMO_EXECUTOR["name"]},
+        history_actor_names={g.user["user_id"]: ticket["assignee_name"]} if assigned else {},
         rejection_reason=_rejection_reason(history) if ticket["status"] == "rejected_by_executor" else "",
         rework_comment=next(
             (event["comment"] for event in reversed(history)
@@ -510,23 +529,34 @@ def executor_ticket_detail(ticket_id):
         action_error=action_error,
         reject_error=reject_error,
         reject_comment=reject_comment,
-    ), response_status
+    ), status
 
 
-def _resident_ticket(ticket_id):
+def _check_ticket_fields(ticket):
+    for key in ("position_name", "description", "room_letter", "location_description"):
+        if not isinstance(ticket.get(key), str):
+            abort(502)
+
+
+def _ticket_details(ticket_id):
     if not 0 < ticket_id <= 2**63 - 1:
         abort(404)
     ticket = _ticket_data(api_client.get_ticket(g.access_token, ticket_id))
     _prepare_ticket(ticket)
-    if not _positive_id(ticket.get("author_id")):
+    _check_ticket_fields(ticket)
+    if not _positive_id(ticket.get("author_id")) or "assignee_id" not in ticket:
         abort(502)
-    if ticket.get("assignee_id") is not None and not _positive_id(ticket["assignee_id"]):
+    if ticket["assignee_id"] is not None and not _positive_id(ticket["assignee_id"]):
         abort(502)
-    if ticket["id"] != ticket_id or ticket["author_id"] != g.user["user_id"]:
+    if ticket["id"] != ticket_id:
         abort(404)
-    for key in ("position_name", "description", "room_letter", "location_description"):
-        if not isinstance(ticket.get(key), str):
-            abort(502)
+    return ticket
+
+
+def _resident_ticket(ticket_id):
+    ticket = _ticket_details(ticket_id)
+    if ticket["author_id"] != g.user["user_id"]:
+        abort(404)
     return ticket
 
 

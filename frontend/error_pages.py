@@ -42,11 +42,11 @@ def _render_error(status_code):
 
 
 @error_pages.app_errorhandler(403)
+@error_pages.app_errorhandler(409)
 @error_pages.app_errorhandler(502)
 @error_pages.app_errorhandler(503)
 def access_error(error):
     return _render_error(error.code)
-
 
 @error_pages.app_errorhandler(404)
 def page_not_found(error):

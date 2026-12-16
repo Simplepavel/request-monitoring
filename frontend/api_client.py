@@ -76,3 +76,21 @@ def return_ticket(token, ticket_id, comment):
 
 def resubmit_ticket(token, ticket_id, payload):
     return _post(f"/tickets/{ticket_id}/resubmit", payload, token, timeout=(5, 25))
+
+def get_available_tickets(token):
+    return _get("/tickets/available", token)
+
+def get_assigned_tickets(token):
+    return _get("/tickets/assigned", token)
+
+def accept_ticket(token, ticket_id):
+    return _post(f"/tickets/{ticket_id}/accept", None, token)
+
+def complete_ticket(token, ticket_id):
+    return _post(f"/tickets/{ticket_id}/complete", None, token)
+
+def reject_ticket(token, ticket_id, comment):
+    return _post(f"/tickets/{ticket_id}/reject", {"comment": comment}, token)
+
+def resume_ticket(token, ticket_id):
+    return _post(f"/tickets/{ticket_id}/resume", None, token)

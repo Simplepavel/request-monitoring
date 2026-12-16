@@ -10,7 +10,7 @@
                 {% for value, label in ticket_filters.items() %}
                 <a
                     class="ticket-filter{% if selected_filter == value %} ticket-filter--current{% endif %}"
-                    href="{{ url_for('assigned_tickets', filter=value, state=preview_state) }}"
+                    href="{{ url_for('assigned_tickets', filter=value) }}"
                     {% if selected_filter == value %}aria-current="true"{% endif %}
                 >{{ label }}</a>
                 {% endfor %}

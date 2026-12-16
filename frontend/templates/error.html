@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 
-{% block title %}{{ error_code }} — {{ {403: 'Недостаточно прав', 404: 'Страница не найдена', 503: 'Сервис недоступен'}.get(error_code, 'Ошибка сервера') }}{% endblock %}
+{% block title %}{{ error_code }} — {{ {403: 'Недостаточно прав', 404: 'Страница не найдена', 409: 'Действие недоступно', 503: 'Сервис недоступен'}.get(error_code, 'Ошибка сервера') }}{% endblock %}
 {% block workspace_card_modifier %} workspace-card--error{% endblock %}
 
 {% block extra_styles %}
@@ -19,6 +19,9 @@
             {% if error_code == 403 %}
             <h1 class="workspace-title" id="page-title">Недостаточно прав</h1>
             <p class="error-description">В профиле вы можете посмотреть доступные вам разделы.</p>
+            {% elif error_code == 409 %}
+            <h1 class="workspace-title" id="page-title">Действие уже недоступно</h1>
+            <p class="error-description">Возможно, статус изменился или заявку принял другой исполнитель. Вернитесь к списку и проверьте её состояние.</p>
             {% elif error_code == 502 %}
             <h1 class="workspace-title" id="page-title">Не удалось загрузить данные заявок</h1>
             <p class="error-description">Проверьте список заявок перед повторной отправкой.</p>
