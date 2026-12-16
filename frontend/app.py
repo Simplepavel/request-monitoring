@@ -3,10 +3,12 @@ import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, get_flashed_messages, redirect, render_template, request, url_for
 
 from admin_executors import admin_executors
 from admin_preview import current_admin_profile
+from api_client import login_user, read_access_token, register_user
+from auth_session import check_session, clear_session, start_session
 from demo_data import (
     DEMO_ADMIN_TICKETS,
     DEMO_AWAITING_CONFIRMATION_EVENTS,
@@ -31,12 +33,14 @@ from error_pages import error_pages
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 from super_admin import super_admin
 
-
-from api_client import register_user
-
 app = Flask(__name__)
-# Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("FLASK_COOKIE_SECURE") == "1",
+)
+app.before_request(check_session)
 app.register_blueprint(admin_executors)
 app.register_blueprint(super_admin)
 app.register_blueprint(error_pages)
@@ -90,13 +94,55 @@ def ticket_datetime(value):
     return datetime.fromisoformat(value).strftime("%d.%m.%Y, %H:%M")
 
 
-@app.get("/")
+@app.after_request
+def prevent_private_page_caching(response):
+    if request.endpoint not in ("static", "health"):
+        response.cache_control.no_store = True
+    return response
+
+
+@app.route("/", methods=["GET", "POST"])
 def login():
-    preview_state = request.args.get("state")
+    email = ""
+    login_error = None
+    invalid_credentials = False
+    registration_success = "success" in get_flashed_messages(category_filter=["registration"])
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+        if not email or not password:
+            login_error = "Введите почту и пароль"
+        else:
+            response = login_user({"email": email, "password": password})
+            if response is None:
+                login_error = "Сервер временно недоступен. Попробуйте позже"
+            elif response.status_code == 401:
+                login_error = "Неверная почта или пароль"
+                invalid_credentials = True
+            elif response.status_code == 400:
+                login_error = "Проверьте почту и пароль"
+            elif response.status_code == 200:
+                token = read_access_token(response)
+                if token:
+                    start_session(token)
+                    return redirect(url_for("my_tickets"), code=303)
+                login_error = "Не удалось получить данные для входа. Попробуйте снова"
+            else:
+                login_error = "Не удалось войти. Попробуйте позже"
+    else:
+        messages = get_flashed_messages(category_filter=["auth"])
+        if messages:
+            login_error = messages[0]
+        elif request.args.get("state") == "error":
+            login_error = "Неверная почта или пароль"
+            invalid_credentials = True
+
     return render_template(
         "login.html",
-        login_error=preview_state == "error",
-        registration_success="success" in get_flashed_messages(category_filter=["registration"]),
+        email=email,
+        login_error=login_error,
+        invalid_credentials=invalid_credentials,
+        registration_success=registration_success and not login_error,
     )
 
 
@@ -165,13 +211,9 @@ def health():
 
 @app.get("/profile")
 def profile():
-    executor = current_executor_profile()
-    executor_active = bool(executor and executor["is_active"] and executor["account_active"])
-    user = {**DEMO_CURRENT_USER, "roles": [role for role in DEMO_CURRENT_USER["roles"]
-                                         if role != "executor" or executor_active]}
+    user = g.user
     full_name = " ".join(
-        DEMO_CURRENT_USER[name] for name in ("last_name", "first_name", "middle_name")
-        if DEMO_CURRENT_USER[name]
+        user[name] for name in ("last_name", "first_name", "middle_name") if user.get(name)
     )
     return render_template(
         "profile.html",
@@ -183,12 +225,7 @@ def profile():
 
 @app.post("/logout")
 def logout():
-    preview_id = session.get("executor_preview_id")
-    if preview_id:
-        app.extensions.get("executor_previews", {}).pop(preview_id, None)
-        app.extensions.get("executor_profile_previews", {}).pop(preview_id, None)
-        app.extensions.get("admin_assignment_previews", {}).pop(preview_id, None)
-    session.clear()
+    clear_session()
     return redirect(url_for("login"), code=303)
 
 
