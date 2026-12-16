@@ -10,6 +10,13 @@ def _get(endpoint):
     except requests.exceptions.RequestException:
         return None
 
+def _post(endpoint, payload):
+    try:
+        response = requests.post(f"{API_BASE_URL}{endpoint}", json=payload, timeout=5)
+        return response
+    except requests.exceptions.RequestException:
+        return None
+
 
 def get_health():
     return _get("/health")
@@ -19,3 +26,6 @@ def get_dormitories():
 
 def get_positions():
     return _get("/positions")
+
+def register_user(payload):
+    return _post("/auth/register", payload)

@@ -31,6 +31,9 @@ from error_pages import error_pages
 from form_validation import TICKET_FORM_FIELDS, validate_ticket_form
 from super_admin import super_admin
 
+
+from api_client import register_user
+
 app = Flask(__name__)
 # Состояние примеров изолировано по браузерным сессиям и сбрасывается при перезапуске.
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
@@ -93,12 +96,15 @@ def login():
     return render_template(
         "login.html",
         login_error=preview_state == "error",
-        registration_success=preview_state == "success",
+        registration_success="success" in get_flashed_messages(category_filter=["registration"]),
     )
 
 
 @app.route("/register", methods=["GET","POST"])
 def register():
+    email_exists = False
+    phone_error = None
+    error_message = None
     if request.method == "POST":
         last_name = request.form.get("last_name")
         first_name = request.form.get("first_name")
@@ -114,9 +120,41 @@ def register():
             "email": email,
             "password": password
         }
+        response = register_user(payload)
+
+        if response is None:
+            error_message = "Сервер временно недоступен. Попробуйте позже"
+
+        if response is not None and response.status_code == 500:
+            error_message = "Не удалось зарегистрироваться. Попробуйте позже"
+
+        if response is not None and response.status_code == 201:
+            flash("success", "registration")
+            return redirect(url_for("login"), code=303)
+
+        if response is not None and response.status_code == 409:
+            email_exists = True
+
+        if response is not None and response.status_code == 400:
+            error_message = "Проверьте введенные данные"
+            try:
+                data = response.json()
+            except ValueError:
+                data = {}
+
+            message = data.get("error") if isinstance(data, dict) else None
+            if isinstance(message, str) and message.strip():
+                error_message = message.strip()
+
+            if error_message == "Введите номер в формате +79991234567":
+                phone_error = error_message
+                error_message = None
+
     return render_template(
         "register.html",
-        email_exists=request.args.get("state") == "email-exists",
+        email_exists=email_exists,
+        phone_error=phone_error,
+        error_message=error_message,
     )
 
 
