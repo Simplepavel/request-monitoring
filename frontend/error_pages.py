@@ -1,5 +1,3 @@
-"""Общие страницы ошибок Flask без обращения к данным проекта."""
-
 from urllib.parse import quote, urlencode
 
 from flask import Blueprint, abort, render_template, request, url_for
@@ -29,8 +27,9 @@ def _return_destination():
 def _render_error(status_code):
     endpoint, return_label = _return_destination()
     retry_url = None
-    # После ошибки POST результат действия может быть неизвестен: не повторяем его автоматически.
-    if status_code == 500 and request.method in ("GET", "HEAD"):
+    if status_code == 403:
+        endpoint, return_label = "profile", "В профиль"
+    if status_code in (500, 502, 503) and request.method in ("GET", "HEAD"):
         retry_url = quote("/" + request.path.lstrip("/"), safe="/")
         query = urlencode(list(request.args.items(multi=True)))
         if query:
@@ -42,17 +41,21 @@ def _render_error(status_code):
     ), status_code
 
 
+@error_pages.app_errorhandler(403)
+@error_pages.app_errorhandler(409)
+@error_pages.app_errorhandler(502)
+@error_pages.app_errorhandler(503)
+def access_error(error):
+    return _render_error(error.code)
+
 @error_pages.app_errorhandler(404)
 def page_not_found(error):
     return _render_error(404)
-
 
 @error_pages.app_errorhandler(500)
 def server_error(error):
     return _render_error(500)
 
-
 @error_pages.get("/errors/<int:status_code>")
 def preview_error(status_code):
-    # Тот же обработчик используется для проверки оформления и для настоящих ошибок.
     abort(status_code if status_code in (404, 500) else 404)

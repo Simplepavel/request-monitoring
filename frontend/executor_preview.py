@@ -1,5 +1,3 @@
-"""Временное состояние кабинета исполнителя до подключения Go API."""
-
 from copy import deepcopy
 from secrets import token_urlsafe
 
@@ -17,16 +15,8 @@ from demo_data import (
     DEMO_TICKET_HISTORY,
 )
 
-EXECUTOR_TRANSITIONS = {
-    "accept": ("pending_review", "in_progress"),
-    "complete": ("in_progress", "awaiting_confirmation"),
-    "reject": ("in_progress", "rejected_by_executor"),
-    "resume": ("rejected_by_customer", "in_progress"),
-}
-
 
 def load_executor_preview():
-    # В cookie хранится только случайный ключ. Тексты и история остаются в памяти.
     previews = current_app.extensions.setdefault("executor_previews", {})
     saved = previews.get(session.get("executor_preview_id"))
     if saved is not None:
@@ -93,23 +83,3 @@ def load_executor_profiles():
 
 def save_executor_profiles(profiles):
     current_app.extensions.setdefault("executor_profile_previews", {})[_preview_id()] = deepcopy(profiles)
-
-
-def current_executor_profile():
-    return next((profile for profile in load_executor_profiles()
-                 if profile["user_id"] == DEMO_EXECUTOR["user_id"]), None)
-
-
-def can_executor_act(ticket, action):
-    profile = current_executor_profile()
-    if not profile or not profile["is_active"] or not profile["account_active"]:
-        return False
-    transition = EXECUTOR_TRANSITIONS.get(action)
-    if not transition or ticket["status"] != transition[0]:
-        return False
-    if (ticket["dormitory_number"] != profile["dormitory_number"]
-            or ticket["position_name"] != profile["position_name"]):
-        return False
-    if action == "accept":
-        return ticket["assignee_id"] is None
-    return ticket["assignee_id"] == DEMO_EXECUTOR["user_id"]

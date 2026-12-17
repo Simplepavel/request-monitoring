@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Simplepavel/request-monitoring/go-api/internal/middleware"
 	"log"
 	"net/http"
 	"net/mail"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Simplepavel/request-monitoring/go-api/internal/middleware"
 
 	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
 )
@@ -47,23 +48,23 @@ func (req registerRequest) validate() error {
 	}
 
 	if !phonePattern.MatchString(req.Phone) {
-		return errors.New("телефон укажите в международном формате, например +79991234567")
+		return errors.New("Введите номер в формате +79991234567")
 	}
 
 	if utf8.RuneCountInString(req.Email) > 255 {
-		return errors.New("электронная почта слишком длинная")
+		return errors.New("Электронная почта слишком длинная")
 	}
 
 	parsedEmail, err := mail.ParseAddress(req.Email)
 	if err != nil || parsedEmail.Address != req.Email {
-		return errors.New("укажите корректную электронную почту")
+		return errors.New("Укажите корректную электронную почту")
 	}
 
 	if utf8.RuneCountInString(req.Password) < 12 {
-		return errors.New("пароль должен содержать не менее 12 символов")
+		return errors.New("Пароль должен содержать не менее 12 символов")
 	}
 	if len(req.Password) > 72 {
-		return errors.New("пароль слишком длинный")
+		return errors.New("Пароль слишком длинный")
 	}
 
 	return nil

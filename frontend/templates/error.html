@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 
-{% block title %}{{ error_code }} — {{ 'Страница не найдена' if error_code == 404 else 'Ошибка сервера' }}{% endblock %}
+{% block title %}{{ error_code }} — {{ {403: 'Недостаточно прав', 404: 'Страница не найдена', 409: 'Действие недоступно', 503: 'Сервис недоступен'}.get(error_code, 'Ошибка сервера') }}{% endblock %}
 {% block workspace_card_modifier %} workspace-card--error{% endblock %}
 
 {% block extra_styles %}
@@ -16,7 +16,25 @@
 
 {% block page_content %}
             <p class="error-code" aria-hidden="true">{{ error_code }}</p>
-            {% if error_code == 404 %}
+            {% if error_code == 403 %}
+            <h1 class="workspace-title" id="page-title">Недостаточно прав</h1>
+            <p class="error-description">В профиле вы можете посмотреть доступные вам разделы.</p>
+            {% elif error_code == 409 %}
+            <h1 class="workspace-title" id="page-title">Действие уже недоступно</h1>
+            <p class="error-description">Возможно, статус изменился или заявку принял другой исполнитель. Вернитесь к списку и проверьте её состояние.</p>
+            {% elif error_code == 502 and request.blueprint == 'super_admin' %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить пользователей или общежития</h1>
+            <p class="error-description">Повторите поиск позже. Назначение не отправлено.</p>
+            {% elif error_code == 502 and request.blueprint == 'admin_executors' %}
+            <h1 class="workspace-title" id="page-title">Нет ответа об исполнителях</h1>
+            <p class="error-description">Проверьте список исполнителей перед повторной отправкой.</p>
+            {% elif error_code == 502 %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить данные заявок</h1>
+            <p class="error-description">Проверьте список заявок перед повторной отправкой.</p>
+            {% elif error_code == 503 %}
+            <h1 class="workspace-title" id="page-title">Сервис временно недоступен</h1>
+            <p class="error-description">Не удалось проверить сессию. Попробуйте позже.</p>
+            {% elif error_code == 404 %}
             <h1 class="workspace-title" id="page-title">Страница или заявка не найдена</h1>
             <p class="error-description">Возможно, ссылка устарела или адрес указан неверно.</p>
             {% else %}
@@ -27,7 +45,13 @@
             {% endif %}
             {% endif %}
             <div class="error-actions">
+                {% if error_code == 503 %}
+                <form action="{{ url_for('logout') }}" method="post">
+                    <button class="workspace-button workspace-button--primary" type="submit">Выйти</button>
+                </form>
+                {% else %}
                 <a class="workspace-button workspace-button--primary" href="{{ return_url }}">{{ return_label }}</a>
+                {% endif %}
                 {% if retry_url %}
                 <a class="workspace-button error-retry" href="{{ retry_url }}">Повторить попытку</a>
                 {% endif %}

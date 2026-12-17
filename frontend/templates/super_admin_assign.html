@@ -6,10 +6,7 @@
             <a class="admin-back-link" href="{{ url_for('profile') }}">← Профиль</a>
             <h1 class="workspace-title" id="page-title">Назначение администратора</h1>
 
-            {% if access_denied %}
-            <p class="admin-notice admin-notice--error" role="alert">Назначать администраторов может только суперадминистратор.</p>
-            {% else %}
-            <p class="executor-intro">Найдите зарегистрированного пользователя и выберите общежитие, которым он будет управлять. При повторном назначении общежитие администратора изменится.</p>
+            <p class="executor-intro">Найдите пользователя по ФИО или почте и выберите общежитие. Поиск показывает до 20 совпадений.</p>
             {% if action_notice %}<p class="admin-notice" role="status">{{ action_notice }}</p>{% endif %}
             {% if action_error %}<p class="admin-notice admin-notice--error" role="alert">{{ action_error }}</p>{% endif %}
 
@@ -59,6 +56,5 @@
                 <h2>Пользователи не найдены</h2>
                 <p>Проверьте ФИО или электронную почту</p>
             </div>
-            {% endif %}
             {% endif %}
 {% endblock %}

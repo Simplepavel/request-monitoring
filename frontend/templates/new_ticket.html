@@ -16,8 +16,8 @@
             {% include "_ticket_rejection.html" %}
             {% endif %}
 
-            {% if form_checked %}
-            <p class="ticket-form-notice" role="status">Данные заполнены верно. Заявка пока не отправлена.</p>
+            {% if form_error %}
+            <p class="ticket-form-error-summary" role="alert">{{ form_error }}</p>
             {% endif %}
 
             {% if errors %}
@@ -43,6 +43,9 @@
                         <div class="ticket-form-control">
                             <select class="ticket-input ticket-select" id="dormitory-id" name="dormitory_id" required{% if errors.dormitory_id %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %}>
                                 <option value="" disabled{% if not values.dormitory_id %} selected{% endif %}>№</option>
+                                {% if not dormitories and values.dormitory_id %}
+                                <option value="{{ values.dormitory_id }}" selected>—</option>
+                                {% endif %}
                                 {% for dormitory in dormitories %}
                                 <option value="{{ dormitory.id }}"{% if values.dormitory_id == dormitory.id | string %} selected{% endif %}>{{ dormitory.number }}</option>
                                 {% endfor %}
@@ -92,6 +95,9 @@
                     <div class="ticket-form-control">
                         <select class="ticket-input ticket-select" id="position-id" name="position_id" required{% if errors.position_id %} aria-invalid="true" aria-describedby="position-error"{% endif %}>
                             <option value="" disabled{% if not values.position_id %} selected{% endif %}>Выберите специальность</option>
+                            {% if not positions and values.position_id %}
+                            <option value="{{ values.position_id }}" selected>Список недоступен</option>
+                            {% endif %}
                             {% for position in positions %}
                             <option value="{{ position.id }}"{% if values.position_id == position.id | string %} selected{% endif %}>{{ position.label }}</option>
                             {% endfor %}
@@ -103,13 +109,17 @@
                 <div class="ticket-form-row ticket-form-row--description">
                     <label class="ticket-form-label" for="description">Описание проблемы</label>
                     <div class="ticket-form-control">
-                        <textarea class="ticket-input ticket-textarea" id="description" name="description" placeholder="Розетка искрит при подключении прибора" required{% if errors.description %} aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ values.description }}</textarea>
+                        <textarea class="ticket-input ticket-textarea" id="description" name="description" maxlength="5000" placeholder="Розетка искрит при подключении прибора" required{% if errors.description %} aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ values.description }}</textarea>
                         {% if errors.description %}<p class="ticket-field-error" id="description-error">{{ errors.description }}</p>{% endif %}
                     </div>
                 </div>
 
                 <div class="ticket-form-actions">
+                    {% if not dormitories or not positions %}
+                    <button class="workspace-button workspace-button--primary" type="submit" name="reload_options" value="1">Обновить списки</button>
+                    {% else %}
                     <button class="workspace-button workspace-button--primary" type="submit">{{ submit_label }}</button>
+                    {% endif %}
                     <a class="workspace-button workspace-button--secondary" href="{{ cancel_url }}">Отмена</a>
                 </div>
             </form>

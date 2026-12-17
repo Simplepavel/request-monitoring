@@ -1,43 +1,40 @@
-"""Экраны управления исполнителями на демонстрационных данных."""
+from flask import Blueprint, abort, flash, g, get_flashed_messages, redirect, render_template, request, url_for
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
-from flask import Blueprint, abort, flash, get_flashed_messages, redirect, render_template, request, url_for
-
-from admin_preview import current_admin_profile, positive_id, search_registered_users
-from demo_data import DEMO_POSITIONS, DEMO_REGISTERED_USERS
-from executor_preview import (
-    load_executor_preview, load_executor_profiles,
-    save_executor_preview, save_executor_profiles,
-)
+import api_client
+from admin_users import read_people, search_registered_users
+from auth_session import check_api_access
+from catalogs import POSITION_LABELS, catalog_options, positive_id
 
 admin_executors = Blueprint("admin_executors", __name__, url_prefix="/admin/executors")
 EXECUTOR_FILTERS = {"all": "Все", "active": "Активные", "inactive": "Отключенные"}
 
 
-def _render_index(action_error="", response_status=200):
-    admin = current_admin_profile()
-    if admin is None:
-        abort(403)
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in EXECUTOR_FILTERS:
-        selected_filter = "all"
-    preview_state = "empty" if request.args.get("state") == "empty" else None
-    profiles = [profile for profile in load_executor_profiles()
-                if profile["dormitory_id"] == admin["dormitory_id"]]
-    profiles.sort(key=lambda item: (item["position_name"], item["last_name"], item["first_name"], item["user_id"]))
-    if preview_state:
-        profiles = []
+def _selected_filter():
+    value = request.args.get("filter", "all")
+    return value if value in EXECUTOR_FILTERS else "all"
+
+
+def _executors():
+    profiles = read_people(api_client.get_admin_executors(g.access_token))
+    for profile in profiles:
+        if not all(positive_id(profile.get(k)) for k in ("dormitory_id", "dormitory_number", "position_id")):
+            abort(502)
+        if not all(isinstance(profile.get(k), str) for k in ("position_name", "phone")):
+            abort(502)
+        if not all(isinstance(profile.get(k), bool) for k in ("is_active", "account_active")):
+            abort(502)
+    return profiles
+
+
+def _render_index(profiles, action_error="", response_status=200):
+    selected_filter = _selected_filter()
     has_executors = bool(profiles)
     if selected_filter != "all":
-        profiles = [profile for profile in profiles if profile["is_active"] == (selected_filter == "active")]
+        profiles = [p for p in profiles if p["is_active"] == (selected_filter == "active")]
     return render_template(
-        "admin_executors.html",
-        executors=profiles, has_executors=has_executors,
+        "admin_executors.html", executors=profiles, has_executors=has_executors,
         selected_filter=selected_filter, executor_filters=EXECUTOR_FILTERS,
-        preview_state=preview_state, admin=admin,
-        position_labels={item["name"]: item["label"] for item in DEMO_POSITIONS},
+        position_labels=POSITION_LABELS,
         action_notice=" ".join(get_flashed_messages(category_filter=["admin-executors"])),
         action_error=action_error,
     ), response_status
@@ -45,117 +42,114 @@ def _render_index(action_error="", response_status=200):
 
 @admin_executors.get("")
 def index():
-    return _render_index()
+    return _render_index(_executors())
+
+
+def _candidates(query, profiles):
+    people = search_registered_users(query)
+    # Поиск возвращает только активные роли. Отключённые профили есть в списке.
+    assigned = {p["user_id"] for p in profiles}
+    for user in people:
+        user["already_executor"] = user["user_id"] in assigned or "executor" in user["roles"]
+    return people
+
+
+def _dormitories(profiles):
+    # /auth/me не содержит общежитие. У обычного администратора список
+    # исполнителей ограничен его общежитием, но он может быть пустым.
+    if profiles and "super_admin" not in g.user["roles"]:
+        first = profiles[0]
+        if any(p["dormitory_id"] != first["dormitory_id"] for p in profiles):
+            abort(502)
+        return [{"id": first["dormitory_id"], "number": first["dormitory_number"]}]
+    return catalog_options(api_client.get_dormitories(), "number")
+
+
+def _assign(candidates, dormitories, positions, errors):
+    user = next((u for u in candidates if str(u["user_id"]) == request.form.get("user_id")), None)
+    if not user:
+        errors["user_id"] = "Выберите пользователя из результатов поиска"
+    elif user["already_executor"]:
+        errors["user_id"] = "Пользователь уже назначен исполнителем"
+    dormitory = next((d for d in dormitories if str(d["id"]) == request.form.get("dormitory_id")), None)
+    position = next((p for p in positions if str(p["id"]) == request.form.get("position_id")), None)
+    if not dormitory:
+        errors["dormitory_id"] = "Выберите своё общежитие"
+    if not position:
+        errors["position_id"] = "Выберите специальность"
+    if errors:
+        return 409 if user and user["already_executor"] else 400
+
+    response = api_client.assign_executor(g.access_token, user["user_id"], dormitory["id"], position["id"])
+    if response is not None and response.status_code == 403:
+        errors["dormitory_id"] = "Нет прав на назначение в этом общежитии. Проверьте номер."
+        return 403
+    check_api_access(response)
+    if response is None or response.status_code != 204:
+        if response is not None and response.status_code in (400, 409):
+            errors["user_id"] = "Назначение недоступно. Проверьте пользователя и специальность."
+            return response.status_code
+        abort(502)
+    return 204
 
 
 @admin_executors.route("/new", methods=["GET", "POST"])
 def assign():
-    admin = current_admin_profile()
-    if admin is None:
-        abort(403)
-    profiles = load_executor_profiles()
-    query = (request.form.get("q", "") if request.method == "POST" else request.args.get("q", "")).strip()
-    search_requested = request.method == "POST" or "q" in request.args
+    submitting = request.method == "POST"
+    query = (request.form if submitting else request.args).get("q", "").strip()
+    search_requested = submitting or "q" in request.args
+    candidates, dormitories, positions = [], [], []
+    errors = {}
     search_error = ""
-    search_results = []
-    if query or (search_requested and request.method == "GET"):
+    status = 200
+    if search_requested:
         if not 2 <= len(query) <= 100:
             search_error = "Введите от 2 до 100 символов для поиска"
+            status = 400
         else:
-            search_results = search_registered_users(query)
-    errors = {}
-    action_error = ""
-    selected_user = request.form.get("user_id", "")
-    selected_position = request.form.get("position_id", "")
-    response_status = 400 if search_error else 200
-    if request.method == "POST":
-        user_id = positive_id(selected_user)
-        position_id = positive_id(selected_position)
-        user = next((item for item in DEMO_REGISTERED_USERS
-                     if item["user_id"] == user_id and item["account_active"]), None)
-        position = next((item for item in DEMO_POSITIONS if item["id"] == position_id), None)
-        if user and not any(item["user_id"] == user_id for item in search_results):
-            search_results.extend(item for item in search_registered_users(user["email"])
-                                  if item["user_id"] == user_id)
-        if user_id:
-            selected_user = str(user_id)
-        if position_id:
-            selected_position = str(position_id)
-        dormitory_id = positive_id(request.form.get("dormitory_id"))
-        if not dormitory_id:
-            action_error, response_status = "Укажите корректное общежитие", 400
-        elif dormitory_id != admin["dormitory_id"]:
-            action_error, response_status = "Назначать исполнителей можно в своем общежитии", 403
-        elif any(item["user_id"] == user_id for item in profiles):
-            errors["user_id"] = "Пользователь уже назначен исполнителем. Найдите его в списке исполнителей."
-            response_status = 409
-        else:
-            if not user:
-                errors["user_id"] = "Выберите зарегистрированного пользователя"
-            if not position:
-                errors["position_id"] = "Выберите специальность"
-            if errors or search_error:
-                response_status = 400
-            else:
-                profiles.append({
-                    **{name: user[name] for name in ("user_id", "last_name", "first_name", "middle_name", "phone", "email", "account_active")},
-                    "dormitory_id": admin["dormitory_id"],
-                    "dormitory_number": admin["dormitory_number"],
-                    "position_id": position["id"], "position_name": position["name"], "is_active": True,
-                })
-                save_executor_profiles(profiles)
-                flash("Пользователь назначен исполнителем.", "admin-executors")
-                return redirect(url_for("admin_executors.index"), code=303)
-    assigned_ids = {item["user_id"] for item in profiles}
-    candidates = [{**item, "already_executor": item["user_id"] in assigned_ids or "executor" in item["roles"]}
-                  for item in search_results]
+            profiles = _executors()
+            candidates = _candidates(query, profiles)
+            if candidates:
+                dormitories = _dormitories(profiles)
+                positions = catalog_options(api_client.get_positions(), "name")
+                if not dormitories or not positions:
+                    abort(502)
+            if submitting:
+                if not candidates:
+                    search_error = "Пользователь больше не найден. Повторите поиск."
+                    status = 400
+                else:
+                    status = _assign(candidates, dormitories, positions, errors)
+                    if status == 204:
+                        flash("Пользователь назначен исполнителем.", "admin-executors")
+                        return redirect(url_for("admin_executors.index"), code=303)
     return render_template(
-        "admin_executor_assign.html",
-        query=query, search_requested=search_requested, search_error=search_error,
-        candidates=candidates, errors=errors, action_error=action_error,
-        selected_user=selected_user, selected_position=selected_position,
+        "admin_executor_assign.html", query=query, search_requested=search_requested,
+        search_error=search_error, candidates=candidates, errors=errors,
+        selected_user=request.form.get("user_id", ""), selected_position=request.form.get("position_id", ""),
+        selected_dormitory=request.form.get("dormitory_id", ""),
         can_assign=any(not item["already_executor"] for item in candidates),
-        positions=DEMO_POSITIONS, admin=admin,
-    ), response_status
+        positions=positions, dormitories=dormitories,
+    ), status
 
 
 @admin_executors.post("/<int:user_id>/<action>")
 def set_active(user_id, action):
-    admin = current_admin_profile()
-    if admin is None:
-        abort(403)
-    if action not in ("activate", "deactivate"):
-        return _render_index("Неизвестное действие", 400)
-    if positive_id(request.form.get("user_id")) != user_id or user_id <= 0:
-        return _render_index("Некорректный пользователь", 400)
-    dormitory_id = positive_id(request.form.get("dormitory_id"))
-    if not dormitory_id:
-        return _render_index("Укажите корректное общежитие", 400)
-    if dormitory_id != admin["dormitory_id"]:
-        return _render_index("Управлять исполнителями можно в своем общежитии", 403)
-    profiles = load_executor_profiles()
-    profile = next((item for item in profiles if item["user_id"] == user_id
-                    and item["dormitory_id"] == admin["dormitory_id"]), None)
-    target_active = action == "activate"
-    if not profile or profile["is_active"] == target_active:
-        return _render_index("Исполнитель не найден или его статус уже изменился", 409 if target_active else 404)
-    if not target_active:
-        records = load_executor_preview()
-        changed_at = datetime.now(ZoneInfo("Europe/Moscow")).isoformat(timespec="seconds")
-        for record in records.values():
-            ticket = record["ticket"]
-            if ticket["assignee_id"] != user_id or ticket["status"] not in ("in_progress", "rejected_by_customer"):
-                continue
-            record["history"].append({
-                "from_status": ticket["status"], "to_status": "pending_review",
-                "changed_by": None, "comment": "", "changed_at": changed_at,
-            })
-            ticket.update(status="pending_review", assignee_id=None, assignee_name="", finished_at=None)
-        save_executor_preview(records)
-    profile["is_active"] = target_active
-    save_executor_profiles(profiles)
-    flash("Исполнитель включен." if target_active else "Исполнитель отключен.", "admin-executors")
-    selected_filter = request.args.get("filter", "all")
-    if selected_filter not in EXECUTOR_FILTERS:
-        selected_filter = "all"
-    return redirect(url_for("admin_executors.index", filter=selected_filter), code=303)
+    profiles = _executors()
+    if action not in ("activate", "deactivate") or request.form.get("user_id") != str(user_id):
+        return _render_index(profiles, "Проверьте выбранного исполнителя и действие", 400)
+    profile = next((p for p in profiles if p["user_id"] == user_id), None)
+    if not profile:
+        return _render_index(profiles, "Исполнитель не найден в вашем списке", 404)
+    active = action == "activate"
+    if not profile["account_active"] or profile["is_active"] == active:
+        return _render_index(profiles, "Проверьте статус исполнителя и его учётной записи", 409)
+
+    response = api_client.set_executor_active(g.access_token, user_id, profile["dormitory_id"], active=active)
+    if response is not None and response.status_code in (400, 404, 409):
+        return _render_index(_executors(), "Изменить статус не удалось. Проверьте список.", response.status_code)
+    check_api_access(response)
+    if response is None or response.status_code != 204:
+        abort(502)
+    flash("Исполнитель включен." if active else "Исполнитель отключен.", "admin-executors")
+    return redirect(url_for("admin_executors.index", filter=_selected_filter()), code=303)
