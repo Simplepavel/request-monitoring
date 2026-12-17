@@ -7,15 +7,9 @@ from flask import Flask, abort, flash, g, get_flashed_messages, redirect, render
 
 import api_client
 from admin_executors import admin_executors
-from admin_preview import current_admin_profile
 from api_client import login_user, read_access_token, register_user
 from auth_session import check_api_access, check_session, clear_session, start_session
-from demo_data import (
-    DEMO_ADMIN_TICKETS,
-    DEMO_CURRENT_USER,
-    DEMO_POSITIONS,
-)
-from executor_preview import load_executor_preview
+from catalogs import POSITION_LABELS, catalog_options, positive_id as _positive_id
 from error_pages import error_pages
 from form_validation import TICKET_FORM_FIELDS, ticket_payload, validate_ticket_form
 from super_admin import super_admin
@@ -216,94 +210,65 @@ def logout():
     return redirect(url_for("login"), code=303)
 
 
-def _admin_filter_values():
+def _admin_filter_values(positions):
     selected_status = request.args.get("status", "all")
     if selected_status not in TICKET_STATUS_LABELS:
         selected_status = "all"
     selected_position = request.args.get("position", "all")
-    if selected_position not in {position["name"] for position in DEMO_POSITIONS}:
+    if selected_position not in positions:
         selected_position = "all"
     return selected_status, selected_position
 
 
-def _admin_demo_tickets():
-    admin = current_admin_profile()
-    tickets = [ticket.copy() for ticket in DEMO_ADMIN_TICKETS]
-    fields = (
-        "id", "dormitory_number", "block_number", "room_letter", "location_description",
-        "position_name", "title", "description", "status", "created_at",
-    )
-    for record in load_executor_preview().values():
-        source = record["ticket"]
-        own_ticket = source["id"] == 12
-        tickets.append({
-            **{name: source[name] for name in fields},
-            "author_name": (
-                f"{DEMO_CURRENT_USER['last_name']} {DEMO_CURRENT_USER['first_name']}"
-                if own_ticket else "Новикова Мария"
-            ),
-            "author_email": DEMO_CURRENT_USER["email"] if own_ticket else "maria.novikova@example.com",
-            "assignee_name": source["assignee_name"],
-            "assignee_email": DEMO_CURRENT_USER["email"] if source["assignee_id"] else "",
-        })
-    tickets = [ticket for ticket in tickets if admin and ticket["dormitory_number"] == admin["dormitory_number"]]
-    tickets.sort(key=lambda ticket: (datetime.fromisoformat(ticket["created_at"]), ticket["id"]), reverse=True)
+def _admin_ticket_list():
+    tickets = _ticket_data(api_client.get_admin_tickets(g.access_token))
+    if not isinstance(tickets, list):
+        abort(502)
+    for ticket in tickets:
+        _prepare_ticket(ticket)
+        _check_ticket_fields(ticket)
+        contacts = ("author_name", "author_email", "assignee_name", "assignee_email")
+        if not all(isinstance(ticket.get(key), str) for key in contacts):
+            abort(502)
     return tickets
 
 
 @app.get("/admin/tickets")
 def admin_tickets():
-    admin = current_admin_profile()
-    if admin is None:
-        abort(403)
-    selected_status, selected_position = _admin_filter_values()
-    preview_state = "empty" if request.args.get("state") == "empty" else None
-    tickets = [] if preview_state else _admin_demo_tickets()
-    has_tickets = bool(tickets)
-    if selected_status != "all":
-        tickets = [ticket for ticket in tickets if ticket["status"] == selected_status]
-    if selected_position != "all":
-        tickets = [ticket for ticket in tickets if ticket["position_name"] == selected_position]
+    tickets = _admin_ticket_list()
+    positions = {item["name"]: item["label"] for item in catalog_options(api_client.get_positions(), "name")}
+    for ticket in tickets:
+        name = ticket["position_name"]
+        positions.setdefault(name, POSITION_LABELS.get(name, name))
+    selected_status, selected_position = _admin_filter_values(positions)
+    filtered = [
+        ticket for ticket in tickets
+        if (selected_status == "all" or ticket["status"] == selected_status)
+        and (selected_position == "all" or ticket["position_name"] == selected_position)
+    ]
     return render_template(
-        "admin_tickets.html",
-        tickets=tickets,
-        has_tickets=has_tickets,
-        dormitory_number=admin["dormitory_number"],
-        selected_status=selected_status,
-        selected_position=selected_position,
-        preview_state=preview_state,
-        status_labels=TICKET_STATUS_LABELS,
-        positions=DEMO_POSITIONS,
-        position_labels={position["name"]: position["label"] for position in DEMO_POSITIONS},
+        "admin_tickets.html", tickets=filtered, has_tickets=bool(tickets),
+        selected_status=selected_status, selected_position=selected_position,
+        status_labels=TICKET_STATUS_LABELS, position_labels=positions,
     )
 
 
 @app.get("/admin/tickets/<int:ticket_id>")
 def admin_ticket_detail(ticket_id):
-    ticket = next((ticket for ticket in _admin_demo_tickets() if ticket["id"] == ticket_id), None)
+    if not 0 < ticket_id <= 2**63 - 1:
+        abort(404)
+    ticket = next((item for item in _admin_ticket_list() if item["id"] == ticket_id), None)
     if ticket is None:
         abort(404)
-    selected_status, selected_position = _admin_filter_values()
-    preview_state = "empty" if request.args.get("state") == "empty" else None
+    position = ticket["position_name"]
+    selected_status, selected_position = _admin_filter_values({position})
     return render_template(
-        "admin_ticket_detail.html",
-        ticket=ticket,
-        back_url=url_for("admin_tickets", status=selected_status, position=selected_position, state=preview_state),
-        position_label=next(
-            (position["label"] for position in DEMO_POSITIONS if position["name"] == ticket["position_name"]),
-            "Не указана",
-        ),
+        "admin_ticket_detail.html", ticket=ticket,
+        back_url=url_for("admin_tickets", status=selected_status, position=selected_position),
+        position_label=POSITION_LABELS.get(position, position),
         status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
-        action_notice="",
-        action_error="",
+        action_notice="", action_error="",
     )
-
-
-POSITION_LABELS = {
-    "plumber": "Сантехник",
-    "electrician": "Электрик",
-    "locksmith": "Слесарь",
-}
 
 
 def _selected_filter():
@@ -318,10 +283,6 @@ def _read_json(response):
         return response.json()
     except ValueError:
         return None
-
-
-def _positive_id(value):
-    return type(value) is int and value > 0
 
 
 def _ticket_data(response):
@@ -583,25 +544,6 @@ def _rejection_reason(history):
     )
 
 
-def _options(response, key):
-    if response is None or response.status_code != 200:
-        return []
-    items = _read_json(response)
-    if not isinstance(items, list):
-        return []
-    for item in items:
-        if not isinstance(item, dict) or not _positive_id(item.get("id")):
-            return []
-        if key == "number" and not _positive_id(item.get("number")):
-            return []
-        if key == "name":
-            name = item.get("name")
-            if not isinstance(name, str) or not name.strip():
-                return []
-            item["label"] = POSITION_LABELS.get(name, name)
-    return items
-
-
 def _form_values(ticket, dormitories, positions):
     if request.method == "POST":
         return {name: request.form.get(name, "").strip() for name in TICKET_FORM_FIELDS}
@@ -640,8 +582,8 @@ def _ticket_form(ticket=None, rejection_reason=""):
         cancel_url = url_for("my_tickets")
         form_action = url_for("new_ticket")
 
-    dormitories = _options(api_client.get_dormitories(), "number")
-    positions = _options(api_client.get_positions(), "name")
+    dormitories = catalog_options(api_client.get_dormitories(), "number")
+    positions = catalog_options(api_client.get_positions(), "name")
     values = _form_values(ticket, dormitories, positions)
     errors = {}
     form_error = ""

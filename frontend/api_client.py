@@ -1,4 +1,6 @@
 import re
+from urllib.parse import urlencode
+
 import requests
 
 API_BASE_URL = "http://127.0.0.1:8080"
@@ -94,3 +96,21 @@ def reject_ticket(token, ticket_id, comment):
 
 def resume_ticket(token, ticket_id):
     return _post(f"/tickets/{ticket_id}/resume", None, token)
+
+def get_admin_tickets(token):
+    return _get("/admin/tickets", token)
+
+def get_admin_executors(token):
+    return _get("/admin/executors", token)
+
+def search_admin_users(token, query):
+    return _get("/admin/users?" + urlencode({"q": query}), token)
+
+def assign_executor(token, user_id, dormitory_id, position_id):
+    return _post("/admin/executors", {
+        "user_id": user_id, "dormitory_id": dormitory_id, "position_id": position_id,
+    }, token)
+
+def set_executor_active(token, user_id, dormitory_id, *, active):
+    endpoint = "/admin/executors/activate" if active else "/admin/executors/deactivate"
+    return _post(endpoint, {"user_id": user_id, "dormitory_id": dormitory_id}, token)
