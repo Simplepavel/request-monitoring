@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, flash, g, get_flashed_messages, redirect, render_template, request, url_for
 
 import api_client
+from admin_users import read_people, search_registered_users
 from auth_session import check_api_access
 from catalogs import POSITION_LABELS, catalog_options, positive_id
 
@@ -13,26 +14,8 @@ def _selected_filter():
     return value if value in EXECUTOR_FILTERS else "all"
 
 
-def _people(response):
-    check_api_access(response)
-    if response is None or response.status_code != 200:
-        abort(502)
-    try:
-        people = response.json()
-    except ValueError:
-        abort(502)
-    if not isinstance(people, list):
-        abort(502)
-    for person in people:
-        if not isinstance(person, dict) or not positive_id(person.get("user_id")):
-            abort(502)
-        if not all(isinstance(person.get(k), str) for k in ("first_name", "last_name", "middle_name", "email")):
-            abort(502)
-    return people
-
-
 def _executors():
-    profiles = _people(api_client.get_admin_executors(g.access_token))
+    profiles = read_people(api_client.get_admin_executors(g.access_token))
     for profile in profiles:
         if not all(positive_id(profile.get(k)) for k in ("dormitory_id", "dormitory_number", "position_id")):
             abort(502)
@@ -63,14 +46,11 @@ def index():
 
 
 def _candidates(query, profiles):
-    people = _people(api_client.search_admin_users(g.access_token, query))
+    people = search_registered_users(query)
     # Поиск возвращает только активные роли. Отключённые профили есть в списке.
     assigned = {p["user_id"] for p in profiles}
     for user in people:
-        roles = user.get("roles")
-        if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
-            abort(502)
-        user["already_executor"] = user["user_id"] in assigned or "executor" in roles
+        user["already_executor"] = user["user_id"] in assigned or "executor" in user["roles"]
     return people
 
 

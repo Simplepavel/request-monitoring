@@ -22,6 +22,9 @@
             {% elif error_code == 409 %}
             <h1 class="workspace-title" id="page-title">Действие уже недоступно</h1>
             <p class="error-description">Возможно, статус изменился или заявку принял другой исполнитель. Вернитесь к списку и проверьте её состояние.</p>
+            {% elif error_code == 502 and request.blueprint == 'super_admin' %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить пользователей или общежития</h1>
+            <p class="error-description">Повторите поиск позже. Назначение не отправлено.</p>
             {% elif error_code == 502 and request.blueprint == 'admin_executors' %}
             <h1 class="workspace-title" id="page-title">Нет ответа об исполнителях</h1>
             <p class="error-description">Проверьте список исполнителей перед повторной отправкой.</p>

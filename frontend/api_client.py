@@ -114,3 +114,6 @@ def assign_executor(token, user_id, dormitory_id, position_id):
 def set_executor_active(token, user_id, dormitory_id, *, active):
     endpoint = "/admin/executors/activate" if active else "/admin/executors/deactivate"
     return _post(endpoint, {"user_id": user_id, "dormitory_id": dormitory_id}, token)
+
+def assign_admin(token, user_id, dormitory_id):
+    return _post("/admin/admins", {"user_id": user_id, "dormitory_id": dormitory_id}, token)
