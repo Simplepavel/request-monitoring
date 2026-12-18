@@ -12,7 +12,9 @@ import (
 	"github.com/Simplepavel/request-monitoring/go-api/internal/priority"
 	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
 	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
+	"github.com/Simplepavel/request-monitoring/go-api/internal/migrator"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
 )
 
@@ -47,6 +49,17 @@ func main() {
 	defer db.Close()
 
 	log.Println("Подключение к PostgreSQL установлено")
+
+	//инициализация миграций
+	migrationsDir := os.Getenv("MIGRATIONS_DIR")
+	migratorRunner := migrator.NewMigrator(stdlib.OpenDB(*db.Config().ConnConfig), migrationsDir)
+
+	err = migratorRunner.Up()
+	if err != nil {
+		log.Fatalf("Ошибка миграции базы данных: %v", err)
+	}
+	//инициализация миграций
+
 
 	repo := repository.New(db)
 	authService := service.NewAuthService(repo, jwtSecret)
