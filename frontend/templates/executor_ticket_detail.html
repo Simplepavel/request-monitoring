@@ -1,0 +1,70 @@
+{% extends "ticket_detail.html" %}
+
+{% block workspace_navigation %}
+        {% include "_executor_navigation.html" %}
+{% endblock %}
+
+{% block ticket_back_label %}{{ back_label }}{% endblock %}
+
+{% block scripts %}
+    {% if ticket.status == 'in_progress' %}
+    <script src="{{ url_for('static', filename='ticket-detail.js') }}" defer></script>
+    {% endif %}
+{% endblock %}
+
+{% block ticket_actions %}
+            {% if ticket.status == 'rejected_by_executor' %}
+            {% include "_ticket_rejection.html" %}
+            {% elif ticket.status == 'rejected_by_customer' %}
+            <section class="ticket-rejection" aria-labelledby="rework-title">
+                <h2 id="rework-title">Комментарий жителя</h2>
+                <p>{{ rework_comment or 'Житель вернул заявку на доработку. Проверьте результат работы повторно.' }}</p>
+            </section>
+            {% endif %}
+
+            {% if ticket.status in ('pending_review', 'in_progress', 'awaiting_confirmation', 'rejected_by_customer') %}
+            <section class="ticket-confirmation" aria-labelledby="executor-actions-title">
+                <h2 class="visually-hidden" id="executor-actions-title">Действия исполнителя</h2>
+                {% if ticket.status == 'awaiting_confirmation' %}
+                <p class="ticket-confirmation-note">Работа завершена. Ожидаем подтверждения жителя.</p>
+                {% else %}
+                <form class="ticket-confirmation-actions" action="{{ detail_url }}" method="post">
+                    {% if ticket.status == 'pending_review' %}
+                    <button class="workspace-button workspace-button--primary" name="action" value="accept" type="submit">Принять в работу</button>
+                    {% elif ticket.status == 'in_progress' %}
+                    <button class="workspace-button workspace-button--primary" name="action" value="complete" type="submit">Завершить работу</button>
+                    <button class="workspace-button ticket-action-secondary" id="reject-ticket-button" type="button" aria-haspopup="dialog" aria-controls="reject-ticket-dialog">Отклонить заявку</button>
+                    {% elif ticket.status == 'rejected_by_customer' %}
+                    <button class="workspace-button workspace-button--primary" name="action" value="resume" type="submit">Возобновить работу</button>
+                    {% endif %}
+                </form>
+                {% endif %}
+            </section>
+            {% endif %}
+{% endblock %}
+
+{% block ticket_history %}
+            {% if ticket.assignee_id == executor.user_id %}
+            {{ super() }}
+            {% endif %}
+{% endblock %}
+
+{% block ticket_dialogs %}
+            {% if ticket.status == 'in_progress' %}
+            <dialog class="ticket-return-dialog" id="reject-ticket-dialog" data-ticket-comment-dialog data-trigger="reject-ticket-button" aria-labelledby="reject-dialog-title" aria-describedby="reject-dialog-description"{% if reject_error %} data-open-on-load="true"{% endif %}>
+                <h2 id="reject-dialog-title">Отклонить заявку</h2>
+                <p class="ticket-return-description" id="reject-dialog-description">Укажите причину. Житель сможет уточнить заявку и отправить ее повторно.</p>
+                <form id="reject-ticket-form" action="{{ detail_url }}" method="post" novalidate>
+                    <input type="hidden" name="action" value="reject">
+                    <label class="ticket-return-label" for="reject-comment">Причина отклонения</label>
+                    <p class="ticket-return-note" id="reject-comment-note">Обязательное поле</p>
+                    <textarea id="reject-comment" name="comment" rows="4" aria-describedby="reject-comment-note{% if reject_error %} reject-comment-error{% endif %}"{% if reject_error %} aria-invalid="true"{% endif %} required autofocus>{{ reject_comment }}</textarea>
+                    <p class="ticket-return-error" id="reject-comment-error" data-dialog-error{% if not reject_error %} hidden{% endif %}>{{ reject_error or 'Укажите причину отклонения' }}</p>
+                    <div class="ticket-return-actions">
+                        <button class="workspace-button workspace-button--primary" type="submit">Отклонить заявку</button>
+                        <button class="workspace-button ticket-action-secondary" data-dialog-cancel type="button">Отмена</button>
+                    </div>
+                </form>
+            </dialog>
+            {% endif %}
+{% endblock %}

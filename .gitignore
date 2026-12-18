@@ -1,2 +1,7 @@
 .env
 .DS_Store
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
