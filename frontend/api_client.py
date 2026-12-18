@@ -1,9 +1,10 @@
 import re
+import os
 from urllib.parse import urlencode
 
 import requests
 
-API_BASE_URL = "http://127.0.0.1:8080"
+API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8080")
 
 
 def _get(endpoint, token=None):
