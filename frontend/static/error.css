@@ -1,0 +1,76 @@
+.workspace-card--error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    text-align: center;
+}
+
+.error-code {
+    margin: 0 0 12px;
+    color: #8A3428;
+    font-size: 96px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.workspace-card--error .workspace-title {
+    max-width: 700px;
+    margin-bottom: 20px;
+}
+
+.error-description {
+    max-width: 620px;
+    margin: 0;
+    color: #60666F;
+    font-size: 22px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.error-description + .error-description {
+    margin-top: 16px;
+}
+
+.error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    margin-top: 32px;
+}
+
+.error-actions .workspace-button {
+    max-width: 100%;
+    padding: 8px 22px;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+.error-actions .workspace-button:hover {
+    filter: brightness(0.95);
+}
+
+.error-retry {
+    border: 1px solid #8A3428;
+}
+
+@media (max-width: 600px) {
+    .workspace-card--error {
+        min-height: 450px;
+    }
+
+    .error-code {
+        font-size: 72px;
+    }
+
+    .error-description {
+        font-size: 20px;
+    }
+
+    .error-actions .workspace-button {
+        width: 100%;
+    }
+}

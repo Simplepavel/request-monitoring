@@ -1,0 +1,327 @@
+.admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 32px;
+}
+
+.admin-filter-field {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.admin-filter-field label {
+    color: #60666F;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+.admin-filter-field select {
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 6px 40px 6px 16px;
+    color: #1E1E1E;
+    background-color: #EBEBEB;
+    background-image: url("images/chevron-down.svg");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 12px;
+    border: 1px solid #60666F;
+    border-radius: 100px;
+    font: inherit;
+    font-size: 20px;
+}
+
+.admin-filter-field select:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
+.admin-filters .workspace-button {
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.admin-reset-link {
+    border: 1px solid #8A3428;
+}
+
+.admin-filters .workspace-button:hover {
+    filter: brightness(0.95);
+}
+
+.admin-ticket-person {
+    margin: 8px 0 0;
+    font-size: 20px;
+    line-height: 1.35;
+}
+
+.admin-ticket-card {
+    align-items: start;
+}
+
+.admin-ticket-people {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+}
+
+.admin-ticket-people .admin-contact-email {
+    margin-top: 8px;
+    color: #60666F;
+    font-size: 18px;
+    font-weight: 400;
+}
+
+@media (max-width: 600px) {
+    .admin-filter-field,
+    .admin-filters .workspace-button {
+        width: 100%;
+    }
+}
+
+.admin-executors-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.admin-executors-heading .workspace-title,
+.admin-executor-card form {
+    margin: 0;
+}
+
+.admin-executors-heading .workspace-button,
+.admin-assignment-actions .workspace-button,
+.admin-dialog-actions .workspace-button {
+    min-height: 44px;
+    padding: 6px 18px;
+    font-size: 20px;
+}
+
+.admin-executor-card {
+    align-items: start;
+}
+
+.admin-executor-toggle {
+    min-height: 40px;
+    padding: 6px 16px;
+    border: 1px solid #8A3428;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.admin-notice {
+    margin: 0 0 24px;
+    padding: 14px 18px;
+    color: #8A3428;
+    background-color: rgba(138, 52, 40, 0.1);
+    border-radius: 16px;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.admin-notice--error {
+    border: 1px solid #8A3428;
+}
+
+.admin-executor-account-note,
+.admin-field-error {
+    margin: 8px 0 0;
+    font-size: 18px;
+    line-height: 1.4;
+}
+
+.admin-executor-account-note {
+    color: #60666F;
+}
+
+.admin-field-error {
+    color: #8A3428;
+}
+
+.admin-back-link {
+    display: inline-block;
+    margin-bottom: 24px;
+    color: #8A3428;
+    font-size: 22px;
+    text-decoration: none;
+}
+
+.admin-back-link:hover {
+    text-decoration: underline;
+}
+
+.admin-back-link:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
+.admin-user-search .admin-filter-field {
+    flex: 1 1 300px;
+}
+
+.admin-user-search input {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 18px;
+    color: #1E1E1E;
+    background-color: #EBEBEB;
+    border: 1px solid #60666F;
+    border-radius: 100px;
+    font: inherit;
+    font-size: 20px;
+}
+
+.admin-user-search input:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
+.admin-user-search input[aria-invalid="true"],
+.admin-assignment-position select[aria-invalid="true"] {
+    border: 2px solid #8A3428;
+}
+
+.admin-assignment-form {
+    margin-top: 32px;
+}
+
+.admin-user-candidates {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.admin-user-candidates legend {
+    margin-bottom: 16px;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.admin-user-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px 24px;
+    background-color: #EBEBEB;
+    border-radius: 20px;
+    font-size: 22px;
+    overflow-wrap: anywhere;
+}
+
+.admin-user-option input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 6px 0 0;
+    accent-color: #8A3428;
+}
+
+.admin-user-option input:focus-visible {
+    outline: 2px solid #8A3428;
+    outline-offset: 4px;
+}
+
+.admin-user-option > span {
+    min-width: 0;
+}
+
+.admin-user-email {
+    display: block;
+    margin-top: 4px;
+    color: #60666F;
+    font-size: 18px;
+}
+
+.admin-assignment-position {
+    width: 360px;
+    margin-top: 28px;
+}
+
+.admin-assignment-actions,
+.admin-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 20px;
+    margin-top: 32px;
+}
+
+.admin-assignment-actions button,
+.admin-dialog-actions button {
+    cursor: pointer;
+}
+
+.admin-search-empty {
+    margin-top: 40px;
+    font-size: 20px;
+}
+
+.admin-search-empty h2 {
+    font-size: 26px;
+}
+
+.admin-search-empty p {
+    color: #60666F;
+}
+
+html.admin-dialog-open {
+    overflow: hidden;
+}
+
+.admin-executor-dialog {
+    width: 520px;
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 32px;
+    overflow: auto;
+    color: #1E1E1E;
+    background-color: #FFFFFF;
+    border: 0;
+    border-radius: 28px;
+    box-shadow: 0 8px 32px rgba(138, 52, 40, 0.35);
+    font: inherit;
+}
+
+.admin-executor-dialog::backdrop {
+    background-color: rgba(30, 30, 30, 0.35);
+}
+
+.admin-executor-dialog h2 {
+    margin: 0 0 16px;
+    color: #8A3428;
+    font-size: 28px;
+}
+
+.admin-executor-dialog p {
+    font-size: 20px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .admin-executors-heading .workspace-button,
+    .admin-assignment-actions .workspace-button {
+        width: 100%;
+    }
+
+    .admin-user-option {
+        padding: 18px;
+    }
+
+    .admin-executor-dialog {
+        padding: 24px;
+    }
+}

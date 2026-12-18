@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+{% endblock %}
+
+{% block header_modifier %} site-header--workspace{% endblock %}
+
+{% block header_brand %}
+        <div class="workspace-brand">{{ super() }}</div>
+{% endblock %}
+
+{% block navigation %}
+        {% block workspace_navigation %}
+        <nav class="workspace-nav" aria-label="Основная навигация">
+            <a class="workspace-button workspace-button--primary" href="{{ url_for('new_ticket') }}"{% if request.endpoint == 'new_ticket' %} aria-current="page"{% endif %}>Создать заявку</a>
+            <a class="workspace-nav-link{% if request.endpoint in ('my_tickets', 'ticket_detail', 'edit_ticket') %} workspace-nav-link--current{% endif %}" href="{{ url_for('my_tickets') }}"{% if request.endpoint == 'my_tickets' %} aria-current="page"{% elif request.endpoint in ('ticket_detail', 'edit_ticket') %} aria-current="location"{% endif %}>Мои заявки</a>
+            <a class="workspace-nav-link{% if request.endpoint == 'profile' %} workspace-nav-link--current{% endif %}" href="{{ url_for('profile') }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>Профиль</a>
+        </nav>
+        {% endblock %}
+        <button class="workspace-notifications" type="button" aria-label="Уведомления" title="Уведомления пока недоступны" disabled>
+            <span class="workspace-bell" aria-hidden="true"></span>
+        </button>
+{% endblock %}
+
+{% block content %}
+    <main class="workspace-page">
+        <section class="workspace-card{% block workspace_card_modifier %}{% endblock %}" aria-labelledby="page-title">
+            {% block page_content %}{% endblock %}
+        </section>
+    </main>
+{% endblock %}
