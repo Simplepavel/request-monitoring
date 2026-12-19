@@ -50,7 +50,7 @@ func NewHTTPClient(endpoint string) (*HTTPClient, error) {
 		endpoint: endpoint,
 		client: &http.Client{
 			// Даём C++-сервису время завершить запрос к модели и вернуть ответ.
-			Timeout: 15 * time.Second,
+			Timeout: 60 * time.Second,
 		},
 	}, nil
 }
