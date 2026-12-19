@@ -40,12 +40,14 @@ TICKET_STATUS_LABELS = {
     "completed": "Завершена",
     "rejected_by_executor": "Отклонена исполнителем",
     "rejected_by_customer": "Возвращена на доработку",
+    "cancelled": "Отменена",
 }
 
 TICKET_FILTERS = {
     "all": "Все",
     "active": "Активные",
     "completed": "Завершенные",
+    "cancelled": "Отмененные",
 }
 
 ASSIGNED_TICKET_FILTERS = {
@@ -62,6 +64,7 @@ TICKET_HISTORY_LABELS = {
     "completed": "Заявка завершена.",
     "rejected_by_executor": "Заявка отклонена исполнителем.",
     "rejected_by_customer": "Заявка возвращена на доработку.",
+    "cancelled": "Житель отменил заявку.",
 }
 
 
@@ -253,7 +256,7 @@ def admin_tickets():
     )
 
 
-@app.get("/admin/tickets/<int:ticket_id>")
+@app.route("/admin/tickets/<int:ticket_id>", methods=["GET", "POST"])
 def admin_ticket_detail(ticket_id):
     if not 0 < ticket_id <= 2**63 - 1:
         abort(404)
@@ -262,12 +265,53 @@ def admin_ticket_detail(ticket_id):
         abort(404)
     position = ticket["position_name"]
     selected_status, selected_position = _admin_filter_values({position})
+    action_error = ""
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "priority":
+            try:
+                new_priority = int(request.form.get("priority", ""))
+            except ValueError:
+                new_priority = 0
+            response = api_client.set_ticket_priority(g.access_token, ticket_id, new_priority)
+            check_api_access(response)
+            if response is not None and response.status_code == 204:
+                flash("Приоритет заявки обновлён.", f"admin-ticket-{ticket_id}")
+                return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
+            action_error = "Не удалось изменить приоритет заявки. Допустимые значения: от 1 до 4."
+        elif action == "assignee":
+            try:
+                executor_id = int(request.form.get("executor_id", ""))
+            except ValueError:
+                executor_id = 0
+            response = api_client.reassign_ticket(g.access_token, ticket_id, executor_id)
+            check_api_access(response)
+            if response is not None and response.status_code == 204:
+                flash("Исполнитель заявки изменён.", f"admin-ticket-{ticket_id}")
+                return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
+            action_error = "Не удалось переназначить заявку. Проверьте активного исполнителя той же специальности и общежития."
+        else:
+            action_error = "Неизвестное действие."
+
+    executors_response = api_client.get_admin_executors(g.access_token)
+    executors = _ticket_data(executors_response)
+    if not isinstance(executors, list):
+        abort(502)
+    eligible_executors = [item for item in executors if item.get("is_active") is True
+                          and item.get("dormitory_number") == ticket["dormitory_number"]
+                          and item.get("position_name") == ticket["position_name"]]
+    history = _ticket_history(ticket_id)
     return render_template(
         "admin_ticket_detail.html", ticket=ticket,
         back_url=url_for("admin_tickets", status=selected_status, position=selected_position),
         position_label=POSITION_LABELS.get(position, position),
         status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
-        action_notice="", action_error="",
+        history=history,
+        history_labels=TICKET_HISTORY_LABELS,
+        history_actor_names={},
+        action_notice=" ".join(get_flashed_messages(category_filter=[f"admin-ticket-{ticket_id}"])),
+        action_error=action_error,
+        eligible_executors=eligible_executors,
     )
 
 
@@ -309,6 +353,10 @@ def _prepare_ticket(ticket):
         abort(502)
     if not all(isinstance(ticket.get(key), str) for key in ("title", "status")):
         abort(502)
+    ticket.setdefault("priority", 3)
+    ticket.setdefault("priority_state", "classified")
+    if not isinstance(ticket["priority_state"], str):
+        abort(502)
     ticket["created_at"] = _local_time(ticket.get("created_at"))
 
 
@@ -323,9 +371,11 @@ def my_tickets():
 
     has_tickets = bool(tickets)
     if selected_filter == "active":
-        tickets = [ticket for ticket in tickets if ticket["status"] != "completed"]
+        tickets = [ticket for ticket in tickets if ticket["status"] not in ("completed", "cancelled")]
     elif selected_filter == "completed":
         tickets = [ticket for ticket in tickets if ticket["status"] == "completed"]
+    elif selected_filter == "cancelled":
+        tickets = [ticket for ticket in tickets if ticket["status"] == "cancelled"]
 
     return render_template(
         "my_tickets.html",
@@ -414,7 +464,8 @@ def _executor_action(ticket):
         return _render_executor_ticket(ticket, action_error="Неизвестное действие с заявкой", status=400)
 
     required_status, notice = EXECUTOR_ACTIONS[action]
-    if ticket["status"] != required_status:
+    allowed_statuses = ("pending_review", "in_progress") if action == "reject" else (required_status,)
+    if ticket["status"] not in allowed_statuses:
         abort(409)
 
     ticket_id = ticket["id"]
@@ -573,6 +624,7 @@ def _submission_error(response, *, calculates_priority=False):
 
 def _ticket_form(ticket=None, rejection_reason=""):
     editing = ticket is not None
+    editing_pending = editing and ticket["status"] == "pending_review"
     ticket_id = ticket["id"] if editing else None
     if editing:
         navigation = {"ticket_id": ticket_id, "filter": _selected_filter()}
@@ -597,14 +649,20 @@ def _ticket_form(ticket=None, rejection_reason=""):
             status = 400
         else:
             payload = ticket_payload(values)
-            if editing:
+            if editing_pending:
+                response = api_client.edit_ticket(g.access_token, ticket_id, payload)
+            elif editing:
                 response = api_client.resubmit_ticket(g.access_token, ticket_id, payload)
             else:
-                response = api_client.create_ticket(g.access_token, payload)
+                submission_key = request.form.get("idempotency_key", "")
+                if not submission_key:
+                    submission_key = secrets.token_urlsafe(24)
+                response = api_client.create_ticket(g.access_token, payload, submission_key)
             check_api_access(response)
             if response is not None and response.status_code == (204 if editing else 201):
                 if editing:
-                    flash("Заявка отправлена повторно и ожидает принятия.", f"ticket_action_{ticket_id}")
+                    notice = "Изменения сохранены." if editing_pending else "Заявка отправлена повторно и ожидает принятия."
+                    flash(notice, f"ticket_action_{ticket_id}")
                     return redirect(cancel_url, code=303)
                 created = _read_json(response)
                 number = created.get("id") if isinstance(created, dict) else None
@@ -613,11 +671,16 @@ def _ticket_form(ticket=None, rejection_reason=""):
                 return redirect(url_for("my_tickets"), code=303)
             form_error, status = _submission_error(response, calculates_priority=True)
 
+    submission_key = request.form.get("idempotency_key", "") if request.method == "POST" else ""
+    if not submission_key and not editing:
+        submission_key = secrets.token_urlsafe(24)
+
     return render_template(
         "new_ticket.html",
         form_title=f"Редактирование заявки №{ticket_id}" if editing else "Создание заявки",
         form_action=form_action,
-        submit_label="Отправить повторно" if editing else "Отправить заявку",
+        idempotency_key=submission_key,
+        submit_label=("Сохранить изменения" if editing_pending else "Отправить повторно") if editing else "Отправить заявку",
         cancel_url=cancel_url,
         rejection_reason=rejection_reason,
         edit_url=None,
@@ -637,12 +700,12 @@ def new_ticket():
 @app.route("/tickets/<int:ticket_id>/edit", methods=["GET", "POST"])
 def edit_ticket(ticket_id):
     ticket = _resident_ticket(ticket_id)
-    if ticket["status"] != "rejected_by_executor":
+    if ticket["status"] not in ("pending_review", "rejected_by_executor"):
         return _render_ticket_detail(
-            ticket, action_error="Повторно отправить можно только отклонённую заявку.",
+            ticket, action_error="Изменить можно только ожидающую принятия или отклонённую заявку.",
             response_status=409,
         )
-    return _ticket_form(ticket, _rejection_reason(_ticket_history(ticket_id)))
+    return _ticket_form(ticket, _rejection_reason(_ticket_history(ticket_id)) if ticket["status"] == "rejected_by_executor" else "")
 
 
 @app.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
@@ -653,6 +716,19 @@ def ticket_detail(ticket_id):
 
     action = request.form.get("action", "")
     comment = request.form.get("comment", "").strip()
+    if action == "cancel":
+        if ticket["status"] != "pending_review":
+            return _render_ticket_detail(ticket, action_error="Отменить можно только ожидающую принятия заявку.", response_status=409)
+        response = api_client.cancel_ticket(g.access_token, ticket_id)
+        check_api_access(response)
+        if response is not None and response.status_code == 204:
+            flash("Заявка отменена.", f"ticket_action_{ticket_id}")
+            return redirect(url_for("ticket_detail", ticket_id=ticket_id, filter=_selected_filter()), code=303)
+        message, status = _submission_error(response)
+        if status == 409:
+            ticket = _resident_ticket(ticket_id)
+        return _render_ticket_detail(ticket, action_error=message, response_status=status)
+
     if action not in ("confirm", "return"):
         return _render_ticket_detail(ticket, action_error="Неизвестное действие", response_status=400)
     if ticket["status"] != "awaiting_confirmation":
@@ -685,7 +761,8 @@ def _render_ticket_detail(ticket, action_error="", return_error="", return_comme
     history = _ticket_history(ticket["id"])
     selected_filter = _selected_filter()
     navigation = {"ticket_id": ticket["id"], "filter": selected_filter}
-    rejected = ticket["status"] == "rejected_by_executor"
+    can_edit = ticket["status"] in ("pending_review", "rejected_by_executor")
+    can_cancel = ticket["status"] == "pending_review"
     actor_names = {}
     if ticket.get("assignee_id") and ticket.get("assignee_name"):
         actor_names[ticket["assignee_id"]] = ticket["assignee_name"]
@@ -700,8 +777,9 @@ def _render_ticket_detail(ticket, action_error="", return_error="", return_comme
         history_actor_names=actor_names,
         back_url=url_for("my_tickets", filter=selected_filter),
         detail_url=url_for("ticket_detail", **navigation),
-        edit_url=url_for("edit_ticket", **navigation) if rejected else None,
-        rejection_reason=_rejection_reason(history) if rejected else "",
+        edit_url=url_for("edit_ticket", **navigation) if can_edit else None,
+        can_cancel=can_cancel,
+        rejection_reason=_rejection_reason(history) if ticket["status"] == "rejected_by_executor" else "",
         action_notice=" ".join(get_flashed_messages(category_filter=[f"ticket_action_{ticket['id']}"])),
         action_error=action_error,
         return_error=return_error,

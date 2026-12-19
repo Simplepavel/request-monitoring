@@ -13,6 +13,8 @@
                             {% if ticket.location_description %}<p class="ticket-queue-location">Место: {{ ticket.location_description }}</p>{% endif %}
                         </div>
                         <div class="ticket-card-meta">
+                            <span class="ticket-status">Приоритет {{ ticket.priority }}</span>
+                            {% if ticket.priority_state in ('pending', 'processing') %}<p class="ticket-created">Оценка уточняется</p>{% elif ticket.priority_state == 'unavailable' %}<p class="ticket-created">Предварительный приоритет 3</p>{% endif %}
                             {% if show_status %}<span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>{% endif %}
                             <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
                         </div>

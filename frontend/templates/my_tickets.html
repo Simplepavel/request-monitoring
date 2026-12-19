@@ -33,6 +33,7 @@
                             </div>
                             <div class="ticket-card-meta">
                                 <span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>
+                                <span class="ticket-status">Приоритет {{ ticket.priority }}</span>
                                 <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
                             </div>
                         </article>
@@ -49,6 +50,9 @@
                 {% elif selected_filter == 'active' %}
                 <h2>У вас нет активных заявок</h2>
                 <p>Завершенные заявки можно посмотреть во вкладке «Завершенные»</p>
+                {% elif selected_filter == 'cancelled' %}
+                <h2>У вас нет отмененных заявок</h2>
+                <p>Отмененные заявки появятся здесь</p>
                 {% else %}
                 <h2>У вас пока нет завершенных заявок</h2>
                 <p>После завершения работы заявки появятся здесь</p>

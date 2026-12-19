@@ -29,6 +29,21 @@ def _assign_admin(candidates, dormitories, errors):
     return 204, ""
 
 
+def _deactivate_admin(candidates):
+    user = next((u for u in candidates if str(u["user_id"]) == request.form.get("user_id")), None)
+    if not user or "admin" not in user["roles"]:
+        return 409, "У пользователя нет активной роли администратора."
+    response = api_client.deactivate_admin(g.access_token, user["user_id"])
+    check_api_access(response)
+    if response is None or response.status_code != 204:
+        if response is not None and response.status_code == 409:
+            return 409, "Роль администратора уже отключена или не найдена."
+        return 502, "Не удалось подтвердить снятие роли администратора."
+    full_name = " ".join(user[key] for key in ("last_name", "first_name", "middle_name") if user[key])
+    flash(f"Роль администратора снята: {full_name}.", "super-admin")
+    return 204, ""
+
+
 @super_admin.route("/admins/new", methods=["GET", "POST"])
 def assign_admin():
     submitting = request.method == "POST"
@@ -50,7 +65,10 @@ def assign_admin():
                 if not dormitories:
                     abort(502)
                 if submitting:
-                    status, action_error = _assign_admin(candidates, dormitories, errors)
+                    if request.form.get("action") == "deactivate":
+                        status, action_error = _deactivate_admin(candidates)
+                    else:
+                        status, action_error = _assign_admin(candidates, dormitories, errors)
                     if status == 204:
                         return redirect(url_for("super_admin.assign_admin", q=query), code=303)
             elif submitting:

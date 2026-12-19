@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,7 +27,9 @@ var (
 	ErrCannotResubmitTicket        = errors.New("ticket cannot be resubmitted")
 	ErrCannotViewTicketHistory     = errors.New("ticket history is unavailable")
 	ErrCannotViewTicketDetails     = errors.New("ticket details are unavailable")
-	ErrPriorityUnavailable         = errors.New("ticket priority could not be calculated")
+	ErrIdempotencyConflict         = errors.New("idempotency key was reused with different ticket data")
+	ErrCannotEditTicket            = errors.New("ticket cannot be edited")
+	ErrCannotCancelTicket          = errors.New("ticket cannot be cancelled")
 )
 
 type TicketService struct {
@@ -50,13 +55,15 @@ type CreateTicketInput struct {
 }
 
 type CreatedTicket struct {
-	ID       int64
-	Priority int
+	ID            int64
+	Priority      int
+	PriorityState string
 }
 
 func (service *TicketService) CreateTicket(
 	ctx context.Context,
 	authorID int64,
+	idempotencyKey string,
 	input CreateTicketInput,
 ) (CreatedTicket, error) {
 	if authorID <= 0 {
@@ -67,12 +74,13 @@ func (service *TicketService) CreateTicket(
 	if err != nil {
 		return CreatedTicket{}, err
 	}
-	classification, err := service.classifyTicketPriority(ctx, input)
-	if err != nil {
-		return CreatedTicket{}, err
+	idempotencyKey = strings.TrimSpace(idempotencyKey)
+	if !validIdempotencyKey(idempotencyKey) {
+		return CreatedTicket{}, ErrInvalidTicket
 	}
+	requestHash := ticketRequestHash(input)
 
-	ticketID, err := service.repo.CreateTicket(ctx, repository.NewTicket{
+	created, err := service.repo.CreateTicket(ctx, repository.NewTicket{
 		AuthorID:            authorID,
 		DormitoryID:         input.DormitoryID,
 		BlockNumber:         input.BlockNumber,
@@ -81,16 +89,99 @@ func (service *TicketService) CreateTicket(
 		PositionID:          input.PositionID,
 		Title:               input.Title,
 		Description:         input.Description,
-		Priority:            classification.Priority,
+		Priority:            3,
+		PriorityState:       "pending",
+		IdempotencyKey:      idempotencyKey,
+		RequestHash:         requestHash,
 	})
+	if errors.Is(err, repository.ErrIdempotencyConflict) {
+		return CreatedTicket{}, ErrIdempotencyConflict
+	}
 	if err != nil {
 		return CreatedTicket{}, fmt.Errorf("создать заявку: %w", err)
 	}
 
-	return CreatedTicket{
-		ID:       ticketID,
-		Priority: classification.Priority,
-	}, nil
+	return CreatedTicket{ID: created.ID, Priority: created.Priority, PriorityState: created.PriorityState}, nil
+}
+
+func validIdempotencyKey(value string) bool {
+	if len(value) < 16 || len(value) > 64 {
+		return false
+	}
+	for _, char := range value {
+		if !(char >= 'a' && char <= 'z') &&
+			!(char >= 'A' && char <= 'Z') &&
+			!(char >= '0' && char <= '9') &&
+			char != '-' && char != '_' && char != '.' {
+			return false
+		}
+	}
+	return true
+}
+
+func ticketRequestHash(input CreateTicketInput) string {
+	canonical := fmt.Sprintf("%d\x00%d\x00%s\x00%s\x00%d\x00%s\x00%s",
+		input.DormitoryID, input.BlockNumber, input.RoomLetter,
+		input.LocationDescription, input.PositionID, input.Title, input.Description)
+	hash := sha256.Sum256([]byte(canonical))
+	return hex.EncodeToString(hash[:])
+}
+
+// RunPriorityWorker processes persisted jobs. A failed provider call leaves the
+// saved ticket at priority 3 and schedules a retry instead of failing creation.
+func (service *TicketService) RunPriorityWorker(ctx context.Context) {
+	for ctx.Err() == nil {
+		worked, err := service.processOnePriorityJob(ctx)
+		if err != nil {
+			log.Printf("ошибка фоновой классификации заявок: %v", err)
+		}
+		if worked {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+func (service *TicketService) processOnePriorityJob(ctx context.Context) (bool, error) {
+	job, err := service.repo.ClaimTicketForPriority(ctx)
+	if errors.Is(err, repository.ErrNoPriorityWork) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	requestCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if service.classifier == nil {
+		err = errors.New("сервис приоритетов не настроен")
+	} else {
+		var result priority.Result
+		result, err = service.classifier.Classify(requestCtx, priority.Request{
+			Position:    job.Position,
+			Title:       job.Title,
+			Description: job.Description,
+		})
+		if err == nil {
+			err = service.repo.SaveTicketPriority(requestCtx, job.ID, result.Priority)
+		}
+	}
+	if errors.Is(err, repository.ErrTicketUnavailable) {
+		// The ticket was edited, cancelled, or manually re-prioritized while the
+		// external classifier was working. Its new state wins.
+		return true, nil
+	}
+	if err != nil {
+		if retryErr := service.repo.MarkTicketPriorityUnavailable(ctx, job.ID); retryErr != nil {
+			return true, fmt.Errorf("классификация не удалась (%v), не удалось назначить повтор: %w", err, retryErr)
+		}
+		log.Printf("приоритет заявки %d временно не определён; сохранён приоритет 3: %v", job.ID, err)
+	}
+	return true, nil
 }
 
 func (service *TicketService) GetAvailableTickets(
@@ -307,11 +398,6 @@ func (service *TicketService) ResubmitTicket(
 		return fmt.Errorf("проверить повторную отправку заявки: %w", err)
 	}
 
-	classification, err := service.classifyTicketPriority(ctx, input)
-	if err != nil {
-		return err
-	}
-
 	err = service.repo.ResubmitTicket(
 		ctx,
 		ticketID,
@@ -324,7 +410,7 @@ func (service *TicketService) ResubmitTicket(
 			PositionID:          input.PositionID,
 			Title:               input.Title,
 			Description:         input.Description,
-			Priority:            classification.Priority,
+			Priority:            3,
 		},
 	)
 	if errors.Is(err, repository.ErrTicketUnavailable) {
@@ -337,32 +423,46 @@ func (service *TicketService) ResubmitTicket(
 	return nil
 }
 
-func (service *TicketService) classifyTicketPriority(
+func (service *TicketService) EditPendingTicket(
 	ctx context.Context,
+	residentID int64,
+	ticketID int64,
 	input CreateTicketInput,
-) (priority.Result, error) {
-	if service.classifier == nil {
-		return priority.Result{}, ErrPriorityUnavailable
+) error {
+	if residentID <= 0 || ticketID <= 0 {
+		return ErrInvalidTicket
 	}
-
-	positionName, err := service.repo.GetPositionName(ctx, input.PositionID)
-	if errors.Is(err, repository.ErrPositionNotFound) {
-		return priority.Result{}, ErrInvalidTicket
-	}
+	input, err := validateAndNormalizeTicketInput(input)
 	if err != nil {
-		return priority.Result{}, fmt.Errorf("получить специальность для оценки приоритета: %w", err)
+		return err
 	}
-
-	result, err := service.classifier.Classify(ctx, priority.Request{
-		Position:    positionName,
-		Title:       input.Title,
-		Description: input.Description,
+	err = service.repo.EditPendingTicket(ctx, ticketID, residentID, repository.TicketUpdate{
+		DormitoryID: input.DormitoryID, BlockNumber: input.BlockNumber,
+		RoomLetter: input.RoomLetter, LocationDescription: input.LocationDescription,
+		PositionID: input.PositionID, Title: input.Title, Description: input.Description,
+		Priority: 3,
 	})
-	if err != nil {
-		return priority.Result{}, fmt.Errorf("%w: %v", ErrPriorityUnavailable, err)
+	if errors.Is(err, repository.ErrTicketUnavailable) {
+		return ErrCannotEditTicket
 	}
+	if err != nil {
+		return fmt.Errorf("изменить заявку: %w", err)
+	}
+	return nil
+}
 
-	return result, nil
+func (service *TicketService) CancelTicket(ctx context.Context, residentID, ticketID int64) error {
+	if residentID <= 0 || ticketID <= 0 {
+		return ErrInvalidTicket
+	}
+	err := service.repo.CancelTicket(ctx, ticketID, residentID)
+	if errors.Is(err, repository.ErrTicketUnavailable) {
+		return ErrCannotCancelTicket
+	}
+	if err != nil {
+		return fmt.Errorf("отменить заявку: %w", err)
+	}
+	return nil
 }
 
 func (service *TicketService) GetResidentTickets(

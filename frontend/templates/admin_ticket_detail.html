@@ -26,7 +26,36 @@
                 </aside>
 {% endblock %}
 
-{% block ticket_actions %}{% endblock %}
-{% block ticket_history %}{% endblock %}
+{% block ticket_actions %}
+            <section class="ticket-confirmation" aria-label="Управление заявкой">
+                <h2>Действия администратора</h2>
+                <form class="ticket-confirmation-actions" method="post" data-single-submit>
+                    <input type="hidden" name="action" value="priority">
+                    <label for="admin-ticket-priority">Приоритет (1 — срочный, 4 — низкий)</label>
+                    <select id="admin-ticket-priority" name="priority" required>
+                        {% for value in (1, 2, 3, 4) %}
+                        <option value="{{ value }}"{% if ticket.priority == value %} selected{% endif %}>{{ value }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="workspace-button workspace-button--primary" type="submit">Сохранить приоритет</button>
+                </form>
+                {% if ticket.assignee_name and ticket.status in ('in_progress', 'awaiting_confirmation', 'rejected_by_customer') %}
+                <form class="ticket-confirmation-actions" method="post" data-single-submit>
+                    <input type="hidden" name="action" value="assignee">
+                    <label for="admin-ticket-assignee">Переназначить исполнителя</label>
+                    <select id="admin-ticket-assignee" name="executor_id" required>
+                        <option value="">Выберите исполнителя</option>
+                        {% for executor in eligible_executors %}
+                        <option value="{{ executor.user_id }}">{{ executor.last_name }} {{ executor.first_name }}{% if executor.middle_name %} {{ executor.middle_name }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="workspace-button workspace-button--primary" type="submit"{% if not eligible_executors %} disabled{% endif %}>Переназначить</button>
+                </form>
+                {% endif %}
+            </section>
+{% endblock %}
+{# Admin ticket history is rendered by the base ticket detail template. #}
 {% block ticket_dialogs %}{% endblock %}
-{% block scripts %}{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='ticket-form.js') }}" defer></script>
+{% endblock %}

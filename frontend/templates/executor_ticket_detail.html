@@ -7,7 +7,7 @@
 {% block ticket_back_label %}{{ back_label }}{% endblock %}
 
 {% block scripts %}
-    {% if ticket.status == 'in_progress' %}
+{% if ticket.status in ('pending_review', 'in_progress') %}
     <script src="{{ url_for('static', filename='ticket-detail.js') }}" defer></script>
     {% endif %}
 {% endblock %}
@@ -31,6 +31,7 @@
                 <form class="ticket-confirmation-actions" action="{{ detail_url }}" method="post">
                     {% if ticket.status == 'pending_review' %}
                     <button class="workspace-button workspace-button--primary" name="action" value="accept" type="submit">Принять в работу</button>
+                    <button class="workspace-button ticket-action-secondary" id="reject-ticket-button" type="button" aria-haspopup="dialog" aria-controls="reject-ticket-dialog">Отклонить заявку</button>
                     {% elif ticket.status == 'in_progress' %}
                     <button class="workspace-button workspace-button--primary" name="action" value="complete" type="submit">Завершить работу</button>
                     <button class="workspace-button ticket-action-secondary" id="reject-ticket-button" type="button" aria-haspopup="dialog" aria-controls="reject-ticket-dialog">Отклонить заявку</button>
@@ -50,7 +51,7 @@
 {% endblock %}
 
 {% block ticket_dialogs %}
-            {% if ticket.status == 'in_progress' %}
+            {% if ticket.status in ('pending_review', 'in_progress') %}
             <dialog class="ticket-return-dialog" id="reject-ticket-dialog" data-ticket-comment-dialog data-trigger="reject-ticket-button" aria-labelledby="reject-dialog-title" aria-describedby="reject-dialog-description"{% if reject_error %} data-open-on-load="true"{% endif %}>
                 <h2 id="reject-dialog-title">Отклонить заявку</h2>
                 <p class="ticket-return-description" id="reject-dialog-description">Укажите причину. Житель сможет уточнить заявку и отправить ее повторно.</p>
