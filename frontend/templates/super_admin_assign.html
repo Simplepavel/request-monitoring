@@ -2,6 +2,10 @@
 
 {% block title %}Назначение администратора{% endblock %}
 
+{% block scripts %}
+    <script src="{{ url_for('static', filename='super-admin.js') }}" defer></script>
+{% endblock %}
+
 {% block page_content %}
             <a class="admin-back-link" href="{{ url_for('profile') }}">← Профиль</a>
             <h1 class="workspace-title" id="page-title">Назначение администратора</h1>
@@ -47,7 +51,13 @@
                 </div>
                 {% if errors.get('dormitory_id') %}<p class="admin-field-error" id="dormitory-error" role="alert">{{ errors.dormitory_id }}</p>{% endif %}
                 <div class="admin-assignment-actions">
-                    <button class="workspace-button workspace-button--primary" type="submit"{% if not candidates %} disabled{% endif %}>Назначить администратором</button>
+                    <button class="workspace-button workspace-button--primary" type="submit" name="action" value="assign"{% if not candidates %} disabled{% endif %}>Назначить администратором</button>
+                    {% if selected_user %}
+                    {% set selected = candidates | selectattr('user_id', 'equalto', selected_user | int) | first %}
+                    {% if selected and 'admin' in selected.roles %}
+                    <button class="workspace-button admin-executor-toggle" type="submit" name="action" value="deactivate" formnovalidate data-confirm-admin-removal>Снять роль администратора</button>
+                    {% endif %}
+                    {% endif %}
                     <a class="workspace-button admin-executor-toggle" href="{{ url_for('profile') }}">Отмена</a>
                 </div>
             </form>

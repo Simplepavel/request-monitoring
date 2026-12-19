@@ -24,7 +24,8 @@
             <p class="ticket-form-error-summary" role="alert">Проверьте выделенные поля. Остальные данные сохранены в форме.</p>
             {% endif %}
 
-            <form class="ticket-form" action="{{ form_action }}" method="post" novalidate>
+            <form class="ticket-form" action="{{ form_action }}" method="post" novalidate data-single-submit>
+                {% if idempotency_key %}<input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">{% endif %}
                 <div class="ticket-form-row">
                     <label class="ticket-form-label" for="title">
                         Название проблемы
@@ -123,4 +124,8 @@
                     <a class="workspace-button workspace-button--secondary" href="{{ cancel_url }}">Отмена</a>
                 </div>
             </form>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='ticket-form.js') }}" defer></script>
 {% endblock %}

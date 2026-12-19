@@ -1,9 +1,10 @@
+import os
 import re
 from urllib.parse import urlencode
 
 import requests
 
-API_BASE_URL = "http://127.0.0.1:8080"
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 
 
 def _get(endpoint, token=None):
@@ -15,8 +16,9 @@ def _get(endpoint, token=None):
     except requests.exceptions.RequestException:
         return None
 
-def _post(endpoint, payload, token=None, timeout=5):
+def _post(endpoint, payload, token=None, timeout=5, extra_headers=None):
     headers = {"Authorization": f"Bearer {token}"} if token else {}
+    headers.update(extra_headers or {})
     try:
         return requests.post(
             f"{API_BASE_URL}{endpoint}", json=payload, headers=headers,
@@ -57,9 +59,21 @@ def read_access_token(response):
 def get_current_user(token):
     return _get("/auth/me", token)
 
-# до 20 сек на создание приоритета
-def create_ticket(token, payload):
-    return _post("/tickets", payload, token, timeout=(5, 25))
+def create_ticket(token, payload, idempotency_key):
+    return _post("/tickets", payload, token, extra_headers={"Idempotency-Key": idempotency_key})
+
+def edit_ticket(token, ticket_id, payload):
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        return requests.put(
+            f"{API_BASE_URL}/tickets/{ticket_id}", json=payload, headers=headers,
+            timeout=5, allow_redirects=False,
+        )
+    except requests.exceptions.RequestException:
+        return None
+
+def cancel_ticket(token, ticket_id):
+    return _post(f"/tickets/{ticket_id}/cancel", None, token)
 
 def get_my_tickets(token):
     return _get("/tickets/my", token)
@@ -77,7 +91,7 @@ def return_ticket(token, ticket_id, comment):
     return _post(f"/tickets/{ticket_id}/return", {"comment": comment}, token)
 
 def resubmit_ticket(token, ticket_id, payload):
-    return _post(f"/tickets/{ticket_id}/resubmit", payload, token, timeout=(5, 25))
+    return _post(f"/tickets/{ticket_id}/resubmit", payload, token)
 
 def get_available_tickets(token):
     return _get("/tickets/available", token)
@@ -100,6 +114,22 @@ def resume_ticket(token, ticket_id):
 def get_admin_tickets(token):
     return _get("/admin/tickets", token)
 
+def _patch(endpoint, payload, token):
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        return requests.patch(
+            f"{API_BASE_URL}{endpoint}", json=payload, headers=headers,
+            timeout=5, allow_redirects=False,
+        )
+    except requests.exceptions.RequestException:
+        return None
+
+def set_ticket_priority(token, ticket_id, priority):
+    return _patch(f"/admin/tickets/{ticket_id}/priority", {"priority": priority}, token)
+
+def reassign_ticket(token, ticket_id, executor_id):
+    return _patch(f"/admin/tickets/{ticket_id}/assignee", {"executor_id": executor_id}, token)
+
 def get_admin_executors(token):
     return _get("/admin/executors", token)
 
@@ -117,3 +147,6 @@ def set_executor_active(token, user_id, dormitory_id, *, active):
 
 def assign_admin(token, user_id, dormitory_id):
     return _post("/admin/admins", {"user_id": user_id, "dormitory_id": dormitory_id}, token)
+
+def deactivate_admin(token, user_id):
+    return _post("/admin/admins/deactivate", {"user_id": user_id}, token)

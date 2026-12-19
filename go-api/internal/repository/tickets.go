@@ -9,7 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrTicketUnavailable = errors.New("ticket is unavailable")
+var (
+	ErrTicketUnavailable   = errors.New("ticket is unavailable")
+	ErrIdempotencyConflict = errors.New("idempotency key conflict")
+	ErrNoPriorityWork      = errors.New("no ticket priority work available")
+)
 
 type NewTicket struct {
 	AuthorID            int64
@@ -21,15 +25,24 @@ type NewTicket struct {
 	Title               string
 	Description         string
 	Priority            int
+	PriorityState       string
+	IdempotencyKey      string
+	RequestHash         string
+}
+
+type TicketCreateResult struct {
+	ID            int64
+	Priority      int
+	PriorityState string
 }
 
 func (repo *Repository) CreateTicket(
 	ctx context.Context,
 	ticket NewTicket,
-) (int64, error) {
+) (TicketCreateResult, error) {
 	tx, err := repo.db.Begin(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("начать транзакцию создания заявки: %w", err)
+		return TicketCreateResult{}, fmt.Errorf("начать транзакцию создания заявки: %w", err)
 	}
 	defer tx.Rollback(ctx)
 
@@ -41,10 +54,11 @@ func (repo *Repository) CreateTicket(
 		WHERE name = 'pending_review'
 	`).Scan(&statusID)
 	if err != nil {
-		return 0, fmt.Errorf("найти начальный статус заявки: %w", err)
+		return TicketCreateResult{}, fmt.Errorf("найти начальный статус заявки: %w", err)
 	}
 
-	var ticketID int64
+	var result TicketCreateResult
+	var resultHash string
 
 	err = tx.QueryRow(ctx, `
 		INSERT INTO tickets (
@@ -57,7 +71,10 @@ func (repo *Repository) CreateTicket(
 			status_id,
 			title,
 			description,
-			priority
+			priority,
+			priority_state,
+			idempotency_key,
+			request_hash
 		)
 		VALUES (
 			$1,
@@ -69,9 +86,13 @@ func (repo *Repository) CreateTicket(
 			$7,
 			NULLIF($8, ''),
 			$9,
-			$10
+			$10,
+			$11,
+			$12,
+			$13
 		)
-		RETURNING id
+		ON CONFLICT (author_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+		RETURNING id, priority, priority_state
 	`,
 		ticket.AuthorID,
 		ticket.DormitoryID,
@@ -83,9 +104,31 @@ func (repo *Repository) CreateTicket(
 		ticket.Title,
 		ticket.Description,
 		ticket.Priority,
-	).Scan(&ticketID)
+		ticket.PriorityState,
+		ticket.IdempotencyKey,
+		ticket.RequestHash,
+	).Scan(&result.ID, &result.Priority, &result.PriorityState)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `
+			SELECT id, priority, priority_state, request_hash
+			FROM tickets
+			WHERE author_id = $1 AND idempotency_key = $2
+		`, ticket.AuthorID, ticket.IdempotencyKey).Scan(
+			&result.ID, &result.Priority, &result.PriorityState, &resultHash,
+		)
+		if err != nil {
+			return TicketCreateResult{}, fmt.Errorf("прочитать ранее созданную заявку: %w", err)
+		}
+		if resultHash != ticket.RequestHash {
+			return TicketCreateResult{}, ErrIdempotencyConflict
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return TicketCreateResult{}, fmt.Errorf("завершить повторный запрос создания заявки: %w", err)
+		}
+		return result, nil
+	}
 	if err != nil {
-		return 0, fmt.Errorf("сохранить заявку: %w", err)
+		return TicketCreateResult{}, fmt.Errorf("сохранить заявку: %w", err)
 	}
 
 	_, err = tx.Exec(ctx, `
@@ -96,16 +139,98 @@ func (repo *Repository) CreateTicket(
 			changed_by
 		)
 		VALUES ($1, NULL, $2, $3)
-	`, ticketID, statusID, ticket.AuthorID)
+	`, result.ID, statusID, ticket.AuthorID)
 	if err != nil {
-		return 0, fmt.Errorf("сохранить начальную историю статуса: %w", err)
+		return TicketCreateResult{}, fmt.Errorf("сохранить начальную историю статуса: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("завершить создание заявки: %w", err)
+		return TicketCreateResult{}, fmt.Errorf("завершить создание заявки: %w", err)
 	}
 
-	return ticketID, nil
+	return result, nil
+}
+
+type TicketPriorityJob struct {
+	ID          int64
+	Position    string
+	Title       string
+	Description string
+}
+
+func (repo *Repository) ClaimTicketForPriority(ctx context.Context) (TicketPriorityJob, error) {
+	tx, err := repo.db.Begin(ctx)
+	if err != nil {
+		return TicketPriorityJob{}, fmt.Errorf("начать транзакцию получения задачи приоритета: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var job TicketPriorityJob
+	err = tx.QueryRow(ctx, `
+		SELECT ticket.id, position.name, COALESCE(ticket.title, ''), ticket.description
+		FROM tickets ticket
+		JOIN positions position ON position.id = ticket.position_id
+		JOIN ticket_statuses status ON status.id = ticket.status_id AND NOT status.is_final
+		WHERE ticket.priority_state = 'pending'
+		   OR (ticket.priority_state IN ('unavailable', 'processing') AND ticket.priority_retry_at <= NOW())
+		ORDER BY ticket.created_at, ticket.id
+		FOR UPDATE OF ticket SKIP LOCKED
+		LIMIT 1
+	`).Scan(&job.ID, &job.Position, &job.Title, &job.Description)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TicketPriorityJob{}, ErrNoPriorityWork
+	}
+	if err != nil {
+		return TicketPriorityJob{}, fmt.Errorf("выбрать заявку для классификации: %w", err)
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE tickets
+		SET priority_state = 'processing',
+		    priority_attempts = priority_attempts + 1,
+		    priority_retry_at = NOW() + INTERVAL '2 minutes'
+		WHERE id = $1
+	`, job.ID)
+	if err != nil {
+		return TicketPriorityJob{}, fmt.Errorf("захватить заявку для классификации: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return TicketPriorityJob{}, fmt.Errorf("сохранить захват заявки на классификацию: %w", err)
+	}
+	return job, nil
+}
+
+func (repo *Repository) SaveTicketPriority(ctx context.Context, ticketID int64, priority int) error {
+	if priority < 1 || priority > 4 {
+		return fmt.Errorf("приоритет вне допустимого диапазона")
+	}
+	tag, err := repo.db.Exec(ctx, `
+		UPDATE tickets
+		SET priority = $1,
+		    priority_state = 'classified',
+		    priority_retry_at = NULL
+		WHERE id = $2 AND priority_state = 'processing'
+	`, priority, ticketID)
+	if err != nil {
+		return fmt.Errorf("сохранить результат классификации: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrTicketUnavailable
+	}
+	return nil
+}
+
+func (repo *Repository) MarkTicketPriorityUnavailable(ctx context.Context, ticketID int64) error {
+	_, err := repo.db.Exec(ctx, `
+		UPDATE tickets
+		SET priority_state = 'unavailable',
+		    priority_retry_at = NOW() + INTERVAL '5 minutes'
+		WHERE id = $1 AND priority_state = 'processing'
+	`, ticketID)
+	if err != nil {
+		return fmt.Errorf("назначить повторную попытку классификации: %w", err)
+	}
+	return nil
 }
 
 type AvailableTicket struct {
@@ -118,6 +243,7 @@ type AvailableTicket struct {
 	Title               string
 	Description         string
 	Priority            int
+	PriorityState       string
 	CreatedAt           time.Time
 }
 
@@ -136,6 +262,7 @@ func (repo *Repository) GetAvailableTickets(
 			COALESCE(t.title, ''),
 			t.description,
 			t.priority,
+			t.priority_state,
 			t.created_at
 		FROM executor_profiles ep
 		JOIN users u ON u.id = ep.user_id
@@ -154,6 +281,7 @@ func (repo *Repository) GetAvailableTickets(
 		  AND u.is_active
 		  AND r.name = 'executor'
 		  AND t.assignee_id IS NULL
+		  AND t.author_id <> ep.user_id
 		ORDER BY t.priority, t.created_at, t.id
 	`, executorID)
 	if err != nil {
@@ -176,6 +304,7 @@ func (repo *Repository) GetAvailableTickets(
 			&ticket.Title,
 			&ticket.Description,
 			&ticket.Priority,
+			&ticket.PriorityState,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -219,6 +348,9 @@ func (repo *Repository) AcceptTicket(
 		  AND to_status.name = 'in_progress'
 		  AND role.name = 'executor'
 	`).Scan(&fromStatusID, &toStatusID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTicketUnavailable
+	}
 	if err != nil {
 		return fmt.Errorf("найти переход к статусу in_progress: %w", err)
 	}
@@ -230,6 +362,7 @@ func (repo *Repository) AcceptTicket(
 		WHERE ticket.id = $3
 		  AND ticket.status_id = $4
 		  AND ticket.assignee_id IS NULL
+		  AND ticket.author_id <> $1
 		  AND EXISTS (
 			  SELECT 1
 			  FROM executor_profiles profile
@@ -313,6 +446,7 @@ func (repo *Repository) CompleteTicket(
 		WHERE ticket.id = $2
 		  AND ticket.status_id = $3
 		  AND ticket.assignee_id = $4
+		  AND ticket.author_id <> $4
 		  AND EXISTS (
 			  SELECT 1
 			  FROM executor_profiles profile
@@ -448,10 +582,11 @@ func (repo *Repository) ReturnTicketForRework(
 	defer tx.Rollback(ctx)
 
 	var fromStatusID int64
-	var toStatusID int64
+	var rejectedStatusID int64
+	var pendingStatusID int64
 
 	err = tx.QueryRow(ctx, `
-		SELECT transition.from_status_id, transition.to_status_id
+	SELECT transition.from_status_id, transition.to_status_id
 		FROM status_transitions transition
 		JOIN ticket_statuses from_status
 			ON from_status.id = transition.from_status_id
@@ -462,36 +597,82 @@ func (repo *Repository) ReturnTicketForRework(
 		WHERE from_status.name = 'awaiting_confirmation'
 		  AND to_status.name = 'rejected_by_customer'
 		  AND role.name = 'resident'
-	`).Scan(&fromStatusID, &toStatusID)
+	`).Scan(&fromStatusID, &rejectedStatusID)
 	if err != nil {
 		return fmt.Errorf("найти переход к статусу rejected_by_customer: %w", err)
 	}
 
-	tag, err := tx.Exec(ctx, `
-		UPDATE tickets AS ticket
-		SET status_id = $1,
-		    finished_at = NULL
-		WHERE ticket.id = $2
-		  AND ticket.author_id = $3
-		  AND ticket.status_id = $4
+	var assigneeID int64
+	err = tx.QueryRow(ctx, `
+		SELECT ticket.assignee_id
+		FROM tickets ticket
+		JOIN users resident ON resident.id = ticket.author_id
+		WHERE ticket.id = $1
+		  AND ticket.author_id = $2
+		  AND ticket.status_id = $3
 		  AND ticket.assignee_id IS NOT NULL
+		  AND resident.is_active
 		  AND EXISTS (
-			  SELECT 1
-			  FROM users user_account
-			  JOIN user_roles user_role
-				  ON user_role.user_id = user_account.id
-			  JOIN roles role
-				  ON role.id = user_role.role_id
-			  WHERE user_account.id = $3
-			    AND user_account.is_active
-			    AND role.name = 'resident'
+			  SELECT 1 FROM user_roles ur JOIN roles role ON role.id = ur.role_id
+			  WHERE ur.user_id = resident.id AND role.name = 'resident'
 		  )
-	`, toStatusID, ticketID, residentID, fromStatusID)
+		FOR UPDATE OF ticket
+	`, ticketID, residentID, fromStatusID).Scan(&assigneeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTicketUnavailable
+	}
+	if err != nil {
+		return fmt.Errorf("проверить заявку перед возвратом: %w", err)
+	}
+
+	var executorActive bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM executor_profiles profile
+			JOIN users user_account ON user_account.id = profile.user_id
+			JOIN user_roles ur ON ur.user_id = profile.user_id
+			JOIN roles role ON role.id = ur.role_id
+			WHERE profile.user_id = $1
+			  AND profile.is_active
+			  AND user_account.is_active
+			  AND role.name = 'executor'
+		)
+	`, assigneeID).Scan(&executorActive)
+	if err != nil {
+		return fmt.Errorf("проверить активность исполнителя: %w", err)
+	}
+
+	err = tx.QueryRow(ctx, `
+		SELECT transition.to_status_id
+		FROM status_transitions transition
+		JOIN ticket_statuses from_status ON from_status.id = transition.from_status_id
+		JOIN ticket_statuses to_status ON to_status.id = transition.to_status_id
+		WHERE transition.actor_role_id IS NULL
+		  AND from_status.name = 'rejected_by_customer'
+		  AND to_status.name = 'pending_review'
+	`).Scan(&pendingStatusID)
+	if err != nil {
+		return fmt.Errorf("найти системный переход к очереди: %w", err)
+	}
+
+	newStatusID := rejectedStatusID
+	clearAssignee := false
+	if !executorActive {
+		newStatusID = pendingStatusID
+		clearAssignee = true
+	}
+	commandTag, err := tx.Exec(ctx, `
+		UPDATE tickets
+		SET status_id = $1,
+		    assignee_id = CASE WHEN $2 THEN NULL ELSE assignee_id END,
+		    finished_at = NULL
+		WHERE id = $3 AND author_id = $4 AND status_id = $5
+	`, newStatusID, clearAssignee, ticketID, residentID, fromStatusID)
 	if err != nil {
 		return fmt.Errorf("вернуть заявку на доработку: %w", err)
 	}
-
-	if tag.RowsAffected() != 1 {
+	if commandTag.RowsAffected() != 1 {
 		return ErrTicketUnavailable
 	}
 
@@ -504,9 +685,22 @@ func (repo *Repository) ReturnTicketForRework(
 			comment
 		)
 		VALUES ($1, $2, $3, $4, $5)
-	`, ticketID, fromStatusID, toStatusID, residentID, comment)
+	`, ticketID, fromStatusID, rejectedStatusID, residentID, comment)
 	if err != nil {
 		return fmt.Errorf("сохранить историю возврата заявки: %w", err)
+	}
+	if !executorActive {
+		var rejectedCustomerStatusID int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM ticket_statuses WHERE name = 'rejected_by_customer'`).Scan(&rejectedCustomerStatusID); err != nil {
+			return fmt.Errorf("найти статус возврата на доработку: %w", err)
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO ticket_status_history (ticket_id, from_status_id, to_status_id, changed_by)
+			VALUES ($1, $2, $3, NULL)
+		`, ticketID, rejectedCustomerStatusID, pendingStatusID)
+		if err != nil {
+			return fmt.Errorf("сохранить возврат заявки в общую очередь: %w", err)
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -527,6 +721,7 @@ type AssignedTicket struct {
 	Description         string
 	StatusName          string
 	Priority            int
+	PriorityState       string
 	CreatedAt           time.Time
 }
 
@@ -546,6 +741,7 @@ func (repo *Repository) GetAssignedTickets(
 			t.description,
 			s.name,
 			t.priority,
+			t.priority_state,
 			t.created_at
 		FROM tickets t
 		JOIN users u ON u.id = t.assignee_id
@@ -591,6 +787,7 @@ func (repo *Repository) GetAssignedTickets(
 			&ticket.Description,
 			&ticket.StatusName,
 			&ticket.Priority,
+			&ticket.PriorityState,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -620,7 +817,6 @@ func (repo *Repository) ResumeTicket(
 
 	var fromStatusID int64
 	var toStatusID int64
-
 	err = tx.QueryRow(ctx, `
 		SELECT transition.from_status_id, transition.to_status_id
 		FROM status_transitions transition
@@ -645,6 +841,7 @@ func (repo *Repository) ResumeTicket(
 		WHERE ticket.id = $2
 		  AND ticket.status_id = $3
 		  AND ticket.assignee_id = $4
+		  AND ticket.author_id <> $4
 		  AND EXISTS (
 			  SELECT 1
 			  FROM executor_profiles profile
@@ -704,6 +901,7 @@ func (repo *Repository) RejectTicket(
 
 	var fromStatusID int64
 	var toStatusID int64
+	var fromStatusName string
 
 	err = tx.QueryRow(ctx, `
 		SELECT transition.from_status_id, transition.to_status_id
@@ -714,13 +912,23 @@ func (repo *Repository) RejectTicket(
 			ON to_status.id = transition.to_status_id
 		JOIN roles role
 			ON role.id = transition.actor_role_id
-		WHERE from_status.name = 'in_progress'
+		JOIN tickets ticket ON ticket.status_id = from_status.id
+		WHERE ticket.id = $1
+		  AND from_status.name IN ('pending_review', 'in_progress')
 		  AND to_status.name = 'rejected_by_executor'
 		  AND role.name = 'executor'
-	`).Scan(&fromStatusID, &toStatusID)
+	`, ticketID).Scan(&fromStatusID, &toStatusID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTicketUnavailable
+	}
 	if err != nil {
 		return fmt.Errorf("найти переход к статусу rejected_by_executor: %w", err)
 	}
+	err = tx.QueryRow(ctx, `SELECT name FROM ticket_statuses WHERE id = $1`, fromStatusID).Scan(&fromStatusName)
+	if err != nil {
+		return fmt.Errorf("прочитать исходный статус заявки: %w", err)
+	}
+	isUnassignedQueue := fromStatusName == "pending_review"
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE tickets AS ticket
@@ -728,7 +936,8 @@ func (repo *Repository) RejectTicket(
 		    finished_at = NULL
 		WHERE ticket.id = $2
 		  AND ticket.status_id = $3
-		  AND ticket.assignee_id = $4
+		  AND ticket.author_id <> $4
+		  AND (($5 AND ticket.assignee_id IS NULL) OR (NOT $5 AND ticket.assignee_id = $4))
 		  AND EXISTS (
 			  SELECT 1
 			  FROM executor_profiles profile
@@ -745,7 +954,7 @@ func (repo *Repository) RejectTicket(
 			    AND user_account.is_active
 			    AND role.name = 'executor'
 		  )
-	`, toStatusID, ticketID, fromStatusID, executorID)
+	`, toStatusID, ticketID, fromStatusID, executorID, isUnassignedQueue)
 	if err != nil {
 		return fmt.Errorf("отклонить заявку: %w", err)
 	}
@@ -828,6 +1037,8 @@ func (repo *Repository) ResubmitTicket(
 		    title = NULLIF($6, ''),
 		    description = $7,
 		    priority = $8,
+		    priority_state = 'pending',
+		    priority_retry_at = NULL,
 		    status_id = $9,
 		    assignee_id = NULL,
 		    finished_at = NULL
@@ -887,6 +1098,100 @@ func (repo *Repository) ResubmitTicket(
 	return nil
 }
 
+func (repo *Repository) EditPendingTicket(
+	ctx context.Context,
+	ticketID int64,
+	residentID int64,
+	update TicketUpdate,
+) error {
+	tag, err := repo.db.Exec(ctx, `
+		UPDATE tickets ticket
+		SET dormitory_id = $1,
+		    block_number = $2,
+		    room_letter = NULLIF($3, ''),
+		    location_description = NULLIF($4, ''),
+		    position_id = $5,
+		    title = NULLIF($6, ''),
+		    description = $7,
+		    priority = 3,
+		    priority_state = 'pending',
+		    priority_retry_at = NULL
+		WHERE ticket.id = $8
+	  AND ticket.author_id = $9
+	  AND ticket.assignee_id IS NULL
+	  AND ticket.status_id = (SELECT id FROM ticket_statuses WHERE name = 'pending_review')
+	  AND EXISTS (
+		  SELECT 1 FROM users resident
+		  JOIN user_roles ur ON ur.user_id = resident.id
+		  JOIN roles role ON role.id = ur.role_id
+		  WHERE resident.id = $9 AND resident.is_active AND role.name = 'resident'
+	  )
+	`, update.DormitoryID, update.BlockNumber, update.RoomLetter,
+		update.LocationDescription, update.PositionID, update.Title,
+		update.Description, ticketID, residentID)
+	if err != nil {
+		return fmt.Errorf("изменить ожидающую заявку: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrTicketUnavailable
+	}
+	return nil
+}
+
+func (repo *Repository) CancelTicket(ctx context.Context, ticketID, residentID int64) error {
+	tx, err := repo.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начать транзакцию отмены заявки: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var fromStatusID, toStatusID int64
+	err = tx.QueryRow(ctx, `
+		SELECT transition.from_status_id, transition.to_status_id
+		FROM status_transitions transition
+		JOIN ticket_statuses from_status ON from_status.id = transition.from_status_id
+		JOIN ticket_statuses to_status ON to_status.id = transition.to_status_id
+		JOIN roles role ON role.id = transition.actor_role_id
+		WHERE from_status.name = 'pending_review'
+		  AND to_status.name = 'cancelled'
+		  AND role.name = 'resident'
+	`).Scan(&fromStatusID, &toStatusID)
+	if err != nil {
+		return fmt.Errorf("найти переход к отмене заявки: %w", err)
+	}
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE tickets ticket
+		SET status_id = $1
+		WHERE ticket.id = $2
+		  AND ticket.author_id = $3
+		  AND ticket.status_id = $4
+		  AND ticket.assignee_id IS NULL
+		  AND EXISTS (
+			  SELECT 1 FROM users resident
+			  JOIN user_roles ur ON ur.user_id = resident.id
+			  JOIN roles role ON role.id = ur.role_id
+			  WHERE resident.id = $3 AND resident.is_active AND role.name = 'resident'
+		  )
+	`, toStatusID, ticketID, residentID, fromStatusID)
+	if err != nil {
+		return fmt.Errorf("отменить заявку: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrTicketUnavailable
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO ticket_status_history (ticket_id, from_status_id, to_status_id, changed_by)
+		VALUES ($1, $2, $3, $4)
+	`, ticketID, fromStatusID, toStatusID, residentID); err != nil {
+		return fmt.Errorf("сохранить историю отмены заявки: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("сохранить отмену заявки: %w", err)
+	}
+	return nil
+}
+
 func (repo *Repository) CanResubmitTicket(
 	ctx context.Context,
 	ticketID int64,
@@ -929,6 +1234,7 @@ type ResidentTicket struct {
 	Description         string
 	StatusName          string
 	Priority            int
+	PriorityState       string
 	CreatedAt           time.Time
 }
 
@@ -948,6 +1254,7 @@ func (repo *Repository) GetResidentTickets(
 			t.description,
 			s.name,
 			t.priority,
+			t.priority_state,
 			t.created_at
 		FROM tickets t
 		JOIN users u ON u.id = t.author_id
@@ -986,6 +1293,7 @@ func (repo *Repository) GetResidentTickets(
 			&ticket.Description,
 			&ticket.StatusName,
 			&ticket.Priority,
+			&ticket.PriorityState,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -1033,6 +1341,19 @@ func (repo *Repository) GetTicketHistory(
 		  AND (
 			  ticket.author_id = $2
 			  OR ticket.assignee_id = $2
+			  OR EXISTS (
+				  SELECT 1 FROM admin_profiles ap
+				  JOIN user_roles ur ON ur.user_id = ap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE ap.user_id = $2 AND ap.dormitory_id = ticket.dormitory_id
+				    AND ap.is_active AND role.name = 'admin'
+			  )
+			  OR EXISTS (
+				  SELECT 1 FROM super_admin_profiles sap
+				  JOIN user_roles ur ON ur.user_id = sap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE sap.user_id = $2 AND sap.is_active AND role.name = 'super_admin'
+			  )
 		  )
 		ORDER BY history.changed_at
 	`, ticketID, userID)
@@ -1145,11 +1466,151 @@ type AdminTicket struct {
 	Description         string
 	StatusName          string
 	Priority            int
+	PriorityState       string
 	AuthorName          string
 	AuthorEmail         string
 	AssigneeName        string
 	AssigneeEmail       string
 	CreatedAt           time.Time
+}
+
+func (repo *Repository) CanManageTicket(ctx context.Context, managerID, ticketID int64) (bool, error) {
+	var allowed bool
+	err := repo.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM tickets ticket
+			WHERE ticket.id = $2
+			  AND (
+				  EXISTS (
+					  SELECT 1 FROM admin_profiles ap
+					  JOIN user_roles ur ON ur.user_id = ap.user_id
+					  JOIN roles role ON role.id = ur.role_id
+					  WHERE ap.user_id = $1 AND ap.dormitory_id = ticket.dormitory_id
+					    AND ap.is_active AND role.name = 'admin'
+				  )
+				  OR EXISTS (
+					  SELECT 1 FROM super_admin_profiles sap
+					  JOIN user_roles ur ON ur.user_id = sap.user_id
+					  JOIN roles role ON role.id = ur.role_id
+					  WHERE sap.user_id = $1 AND sap.is_active AND role.name = 'super_admin'
+				  )
+			  )
+		)
+	`, managerID, ticketID).Scan(&allowed)
+	if err != nil {
+		return false, fmt.Errorf("проверить права на заявку: %w", err)
+	}
+	return allowed, nil
+}
+
+func (repo *Repository) SetTicketPriority(ctx context.Context, managerID, ticketID int64, priority int) error {
+	if priority < 1 || priority > 4 {
+		return fmt.Errorf("приоритет вне допустимого диапазона")
+	}
+	tag, err := repo.db.Exec(ctx, `
+		UPDATE tickets
+		SET priority = $1,
+		    priority_state = 'manual',
+		    priority_retry_at = NULL
+		WHERE id = $2
+		  AND (
+			  EXISTS (
+				  SELECT 1 FROM tickets ticket
+				  JOIN admin_profiles ap ON ap.dormitory_id = ticket.dormitory_id
+				  JOIN user_roles ur ON ur.user_id = ap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE ticket.id = $2 AND ap.user_id = $3 AND ap.is_active AND role.name = 'admin'
+			  )
+			  OR EXISTS (
+				  SELECT 1 FROM super_admin_profiles sap
+				  JOIN user_roles ur ON ur.user_id = sap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE sap.user_id = $3 AND sap.is_active AND role.name = 'super_admin'
+			  )
+		  )
+	`, priority, ticketID, managerID)
+	if err != nil {
+		return fmt.Errorf("установить приоритет заявки: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrTicketUnavailable
+	}
+	return nil
+}
+
+func (repo *Repository) ReassignTicket(ctx context.Context, ticketID, executorID, changedBy int64) error {
+	tx, err := repo.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начать переназначение исполнителя: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var previousAssigneeID, authorID, dormitoryID, positionID int64
+	err = tx.QueryRow(ctx, `
+		SELECT ticket.assignee_id, ticket.author_id, ticket.dormitory_id, ticket.position_id
+		FROM tickets ticket
+		JOIN ticket_statuses status ON status.id = ticket.status_id
+		WHERE ticket.id = $1
+		  AND ticket.assignee_id IS NOT NULL
+		  AND status.name IN ('in_progress', 'awaiting_confirmation', 'rejected_by_customer')
+		  AND (
+			  EXISTS (
+				  SELECT 1 FROM admin_profiles ap
+				  JOIN user_roles ur ON ur.user_id = ap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE ap.user_id = $2 AND ap.dormitory_id = ticket.dormitory_id
+				    AND ap.is_active AND role.name = 'admin'
+			  )
+			  OR EXISTS (
+				  SELECT 1 FROM super_admin_profiles sap
+				  JOIN user_roles ur ON ur.user_id = sap.user_id
+				  JOIN roles role ON role.id = ur.role_id
+				  WHERE sap.user_id = $2 AND sap.is_active AND role.name = 'super_admin'
+			  )
+		  )
+		FOR UPDATE OF ticket
+	`, ticketID, changedBy).Scan(&previousAssigneeID, &authorID, &dormitoryID, &positionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTicketUnavailable
+	}
+	if err != nil {
+		return fmt.Errorf("прочитать заявку для переназначения: %w", err)
+	}
+	if executorID == authorID {
+		return ErrTicketUnavailable
+	}
+	var eligible bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM executor_profiles profile
+			JOIN users account ON account.id = profile.user_id
+			JOIN user_roles ur ON ur.user_id = profile.user_id
+			JOIN roles role ON role.id = ur.role_id
+			WHERE profile.user_id = $1
+			  AND profile.dormitory_id = $2
+			  AND profile.position_id = $3
+			  AND profile.is_active AND account.is_active AND role.name = 'executor'
+		)
+	`, executorID, dormitoryID, positionID).Scan(&eligible)
+	if err != nil {
+		return fmt.Errorf("проверить нового исполнителя: %w", err)
+	}
+	if !eligible {
+		return ErrTicketUnavailable
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tickets SET assignee_id = $1 WHERE id = $2`, executorID, ticketID); err != nil {
+		return fmt.Errorf("обновить исполнителя заявки: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO ticket_assignment_history (ticket_id, previous_assignee_id, new_assignee_id, changed_by, reason)
+		VALUES ($1, $2, $3, $4, 'Переназначено администратором')
+	`, ticketID, previousAssigneeID, executorID, changedBy); err != nil {
+		return fmt.Errorf("сохранить историю переназначения: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("сохранить переназначение заявки: %w", err)
+	}
+	return nil
 }
 
 func (repo *Repository) GetAdminTickets(
@@ -1166,13 +1627,14 @@ func (repo *Repository) GetAdminTickets(
 			t.id,
 			d.number,
 			t.block_number,
-			t.room_letter,
+			COALESCE(t.room_letter::text, ''),
 			COALESCE(t.location_description, ''),
 			p.name,
-			t.title,
+			COALESCE(t.title, ''),
 			t.description,
 			s.name,
 			t.priority,
+			t.priority_state,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
 			COALESCE(
@@ -1210,6 +1672,7 @@ func (repo *Repository) GetAdminTickets(
 			&ticket.Description,
 			&ticket.StatusName,
 			&ticket.Priority,
+			&ticket.PriorityState,
 			&ticket.AuthorName,
 			&ticket.AuthorEmail,
 			&ticket.AssigneeName,
@@ -1241,6 +1704,7 @@ type TicketDetails struct {
 	Description         string
 	StatusName          string
 	Priority            int
+	PriorityState       string
 	AuthorID            int64
 	AuthorName          string
 	AuthorEmail         string
@@ -1270,6 +1734,7 @@ func (repo *Repository) GetTicketDetails(
 			t.description,
 			s.name,
 			t.priority,
+			t.priority_state,
 			author.id,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
@@ -1335,6 +1800,7 @@ func (repo *Repository) GetTicketDetails(
 		&ticket.Description,
 		&ticket.StatusName,
 		&ticket.Priority,
+		&ticket.PriorityState,
 		&ticket.AuthorID,
 		&ticket.AuthorName,
 		&ticket.AuthorEmail,

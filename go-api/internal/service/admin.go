@@ -14,6 +14,10 @@ var (
 	ErrCannotDeactivateExecutor = errors.New("исполнителя нельзя деактивировать")
 	ErrCannotActivateExecutor   = errors.New("исполнителя нельзя активировать")
 	ErrInvalidUserSearch        = errors.New("неверный поиск пользователя")
+	ErrCannotAssignExecutor     = errors.New("исполнителя нельзя назначить с указанными параметрами")
+	ErrInvalidTicketPriority    = errors.New("приоритет заявки вне диапазона")
+	ErrCannotManageTicket       = errors.New("заявку нельзя изменить")
+	ErrCannotDeactivateAdmin    = errors.New("администратора нельзя отключить")
 )
 
 type AdminService struct {
@@ -45,6 +49,9 @@ func (service *AdminService) AssignExecutor( //назначить исполни
 	}
 
 	err = service.repo.AssignExecutor(ctx, assignment)
+	if errors.Is(err, repository.ErrExecutorAssignmentConflict) || errors.Is(err, repository.ErrExecutorUnavailable) {
+		return ErrCannotAssignExecutor
+	}
 	if err != nil {
 		return fmt.Errorf("назначить исполнителя: %w", err)
 	}
@@ -70,6 +77,27 @@ func (service *AdminService) AssignAdmin( // назначить админа
 		return fmt.Errorf("назначить администратора: %w", err)
 	}
 
+	return nil
+}
+
+func (service *AdminService) DeactivateAdmin(ctx context.Context, managerID, userID int64) error {
+	if managerID <= 0 || userID <= 0 {
+		return ErrCannotDeactivateAdmin
+	}
+	isSuperAdmin, err := service.repo.IsActiveSuperAdmin(ctx, managerID)
+	if err != nil {
+		return fmt.Errorf("проверить права супер-администратора: %w", err)
+	}
+	if !isSuperAdmin {
+		return ErrForbidden
+	}
+	err = service.repo.DeactivateAdmin(ctx, userID)
+	if errors.Is(err, repository.ErrAdminUnavailable) {
+		return ErrCannotDeactivateAdmin
+	}
+	if err != nil {
+		return fmt.Errorf("снять роль администратора: %w", err)
+	}
 	return nil
 }
 
@@ -221,4 +249,49 @@ func (service *AdminService) SearchUsers(
 	}
 
 	return users, nil
+}
+
+func (service *AdminService) SetTicketPriority(ctx context.Context, managerID, ticketID int64, priority int) error {
+	if managerID <= 0 || ticketID <= 0 {
+		return ErrCannotManageTicket
+	}
+	if priority < 1 || priority > 4 {
+		return ErrInvalidTicketPriority
+	}
+	allowed, err := service.repo.CanManageTicket(ctx, managerID, ticketID)
+	if err != nil {
+		return fmt.Errorf("проверить права на изменение приоритета: %w", err)
+	}
+	if !allowed {
+		return ErrForbidden
+	}
+	err = service.repo.SetTicketPriority(ctx, managerID, ticketID, priority)
+	if errors.Is(err, repository.ErrTicketUnavailable) {
+		return ErrCannotManageTicket
+	}
+	if err != nil {
+		return fmt.Errorf("изменить приоритет заявки: %w", err)
+	}
+	return nil
+}
+
+func (service *AdminService) ReassignTicket(ctx context.Context, managerID, ticketID, executorID int64) error {
+	if managerID <= 0 || ticketID <= 0 || executorID <= 0 {
+		return ErrCannotManageTicket
+	}
+	allowed, err := service.repo.CanManageTicket(ctx, managerID, ticketID)
+	if err != nil {
+		return fmt.Errorf("проверить права на переназначение: %w", err)
+	}
+	if !allowed {
+		return ErrForbidden
+	}
+	err = service.repo.ReassignTicket(ctx, ticketID, executorID, managerID)
+	if errors.Is(err, repository.ErrTicketUnavailable) {
+		return ErrCannotManageTicket
+	}
+	if err != nil {
+		return fmt.Errorf("переназначить заявку: %w", err)
+	}
+	return nil
 }

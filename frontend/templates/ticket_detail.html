@@ -9,6 +9,9 @@
 {% endblock %}
 
 {% block scripts %}
+    {% if ticket.status == 'pending_review' %}
+    <script src="{{ url_for('static', filename='ticket-form.js') }}" defer></script>
+    {% endif %}
     {% if ticket.status == 'awaiting_confirmation' %}
     <script src="{{ url_for('static', filename='ticket-detail.js') }}" defer></script>
     {% endif %}
@@ -38,6 +41,11 @@
                         <dt>Специальность исполнителя</dt>
                         <dd>{{ position_label }}</dd>
                     </div>
+                    <div class="ticket-detail-field">
+                        <dt>Приоритет</dt>
+                        <dd>{{ ticket.priority }}</dd>
+                        {% if ticket.priority_state in ('pending', 'processing') %}<p>Оценка уточняется автоматически; сейчас показан предварительный приоритет.</p>{% elif ticket.priority_state == 'unavailable' %}<p>Сервис оценки временно недоступен; сохранён предварительный приоритет 3.</p>{% endif %}
+                    </div>
                     {% if ticket.location_description %}
                     <div class="ticket-detail-field">
                         <dt>Уточнение места</dt>
@@ -63,10 +71,22 @@
             {% include "_ticket_rejection.html" %}
             {% endif %}
 
+            {% if edit_url and ticket.status == 'pending_review' %}
+            <section class="ticket-confirmation" aria-label="Изменение заявки">
+                <a class="workspace-button workspace-button--primary" href="{{ edit_url }}">Изменить заявку</a>
+                {% if can_cancel %}
+                <form action="{{ detail_url }}" method="post" data-single-submit>
+                    <input type="hidden" name="action" value="cancel">
+                    <button class="workspace-button ticket-action-secondary" type="submit">Отменить заявку</button>
+                </form>
+                {% endif %}
+            </section>
+            {% endif %}
+
             {% if ticket.status == 'awaiting_confirmation' %}
             <section class="ticket-confirmation" aria-labelledby="confirmation-title">
                 <h2 class="visually-hidden" id="confirmation-title">Подтверждение выполнения</h2>
-                <p class="ticket-confirmation-note" id="confirmation-note">Исполнитель завершил работу. Проверьте результат.</p>
+                <p class="ticket-confirmation-note" id="confirmation-note">Исполнитель завершил работу. Проверьте результат. Если не подтвердить его в течение 72 часов, заявка закроется автоматически.</p>
                 <form class="ticket-confirmation-actions" action="{{ detail_url }}" method="post" aria-describedby="confirmation-note">
                     <input type="hidden" name="action" value="confirm">
                     <button class="workspace-button workspace-button--primary" type="submit">Подтвердить выполнение</button>
