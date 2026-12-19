@@ -90,7 +90,8 @@ def login():
     email = ""
     login_error = None
     invalid_credentials = False
-    registration_success = "success" in get_flashed_messages(category_filter=["registration"])
+    registration_success = "success" in get_flashed_messages(
+        category_filter=["registration"])
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
@@ -130,7 +131,7 @@ def login():
     )
 
 
-@app.route("/register", methods=["GET","POST"])
+@app.route("/register", methods=["GET", "POST"])
 def register():
     email_exists = False
     phone_error = None
@@ -230,7 +231,8 @@ def _admin_ticket_list():
     for ticket in tickets:
         _prepare_ticket(ticket)
         _check_ticket_fields(ticket)
-        contacts = ("author_name", "author_email", "assignee_name", "assignee_email")
+        contacts = ("author_name", "author_email",
+                    "assignee_name", "assignee_email")
         if not all(isinstance(ticket.get(key), str) for key in contacts):
             abort(502)
     return tickets
@@ -239,7 +241,8 @@ def _admin_ticket_list():
 @app.get("/admin/tickets")
 def admin_tickets():
     tickets = _admin_ticket_list()
-    positions = {item["name"]: item["label"] for item in catalog_options(api_client.get_positions(), "name")}
+    positions = {item["name"]: item["label"]
+                 for item in catalog_options(api_client.get_positions(), "name")}
     for ticket in tickets:
         name = ticket["position_name"]
         positions.setdefault(name, POSITION_LABELS.get(name, name))
@@ -260,7 +263,8 @@ def admin_tickets():
 def admin_ticket_detail(ticket_id):
     if not 0 < ticket_id <= 2**63 - 1:
         abort(404)
-    ticket = next((item for item in _admin_ticket_list() if item["id"] == ticket_id), None)
+    ticket = next((item for item in _admin_ticket_list()
+                  if item["id"] == ticket_id), None)
     if ticket is None:
         abort(404)
     position = ticket["position_name"]
@@ -273,10 +277,12 @@ def admin_ticket_detail(ticket_id):
                 new_priority = int(request.form.get("priority", ""))
             except ValueError:
                 new_priority = 0
-            response = api_client.set_ticket_priority(g.access_token, ticket_id, new_priority)
+            response = api_client.set_ticket_priority(
+                g.access_token, ticket_id, new_priority)
             check_api_access(response)
             if response is not None and response.status_code == 204:
-                flash("Приоритет заявки обновлён.", f"admin-ticket-{ticket_id}")
+                flash("Приоритет заявки обновлён.",
+                      f"admin-ticket-{ticket_id}")
                 return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
             action_error = "Не удалось изменить приоритет заявки. Допустимые значения: от 1 до 4."
         elif action == "assignee":
@@ -284,10 +290,12 @@ def admin_ticket_detail(ticket_id):
                 executor_id = int(request.form.get("executor_id", ""))
             except ValueError:
                 executor_id = 0
-            response = api_client.reassign_ticket(g.access_token, ticket_id, executor_id)
+            response = api_client.reassign_ticket(
+                g.access_token, ticket_id, executor_id)
             check_api_access(response)
             if response is not None and response.status_code == 204:
-                flash("Исполнитель заявки изменён.", f"admin-ticket-{ticket_id}")
+                flash("Исполнитель заявки изменён.",
+                      f"admin-ticket-{ticket_id}")
                 return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
             action_error = "Не удалось переназначить заявку. Проверьте активного исполнителя той же специальности и общежития."
         else:
@@ -303,13 +311,16 @@ def admin_ticket_detail(ticket_id):
     history = _ticket_history(ticket_id)
     return render_template(
         "admin_ticket_detail.html", ticket=ticket,
-        back_url=url_for("admin_tickets", status=selected_status, position=selected_position),
+        back_url=url_for("admin_tickets", status=selected_status,
+                         position=selected_position),
         position_label=POSITION_LABELS.get(position, position),
-        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        status_label=TICKET_STATUS_LABELS.get(
+            ticket["status"], "Неизвестный статус"),
         history=history,
         history_labels=TICKET_HISTORY_LABELS,
         history_actor_names={},
-        action_notice=" ".join(get_flashed_messages(category_filter=[f"admin-ticket-{ticket_id}"])),
+        action_notice=" ".join(get_flashed_messages(
+            category_filter=[f"admin-ticket-{ticket_id}"])),
         action_error=action_error,
         eligible_executors=eligible_executors,
     )
@@ -371,11 +382,14 @@ def my_tickets():
 
     has_tickets = bool(tickets)
     if selected_filter == "active":
-        tickets = [ticket for ticket in tickets if ticket["status"] not in ("completed", "cancelled")]
+        tickets = [ticket for ticket in tickets if ticket["status"]
+                   not in ("completed", "cancelled")]
     elif selected_filter == "completed":
-        tickets = [ticket for ticket in tickets if ticket["status"] == "completed"]
+        tickets = [
+            ticket for ticket in tickets if ticket["status"] == "completed"]
     elif selected_filter == "cancelled":
-        tickets = [ticket for ticket in tickets if ticket["status"] == "cancelled"]
+        tickets = [
+            ticket for ticket in tickets if ticket["status"] == "cancelled"]
 
     return render_template(
         "my_tickets.html",
@@ -423,7 +437,8 @@ def assigned_tickets():
     tickets = _executor_tickets(available=False)
     has_tickets = bool(tickets)
     if selected_filter != "all":
-        tickets = [ticket for ticket in tickets if ticket["status"] == selected_filter]
+        tickets = [ticket for ticket in tickets if ticket["status"]
+                   == selected_filter]
 
     return render_template(
         "assigned_tickets.html",
@@ -464,7 +479,8 @@ def _executor_action(ticket):
         return _render_executor_ticket(ticket, action_error="Неизвестное действие с заявкой", status=400)
 
     required_status, notice = EXECUTOR_ACTIONS[action]
-    allowed_statuses = ("pending_review", "in_progress") if action == "reject" else (required_status,)
+    allowed_statuses = (
+        "pending_review", "in_progress") if action == "reject" else (required_status,)
     if ticket["status"] not in allowed_statuses:
         abort(409)
 
@@ -525,19 +541,24 @@ def _render_executor_ticket(ticket, *, action_error="", reject_error="", reject_
         back_label="Принятые заявки" if assigned else "Доступные заявки",
         back_url=(url_for("assigned_tickets", filter=selected_filter) if assigned
                   else url_for("available_tickets")),
-        detail_url=url_for("executor_ticket_detail", ticket_id=ticket_id, section=section, filter=selected_filter),
+        detail_url=url_for("executor_ticket_detail", ticket_id=ticket_id,
+                           section=section, filter=selected_filter),
         position_label=POSITION_LABELS.get(position, position),
-        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        status_label=TICKET_STATUS_LABELS.get(
+            ticket["status"], "Неизвестный статус"),
         history=history,
         history_labels=TICKET_HISTORY_LABELS,
-        history_actor_names={g.user["user_id"]: ticket["assignee_name"]} if assigned else {},
-        rejection_reason=_rejection_reason(history) if ticket["status"] == "rejected_by_executor" else "",
+        history_actor_names={
+            g.user["user_id"]: ticket["assignee_name"]} if assigned else {},
+        rejection_reason=_rejection_reason(
+            history) if ticket["status"] == "rejected_by_executor" else "",
         rework_comment=next(
             (event["comment"] for event in reversed(history)
              if event["to_status"] == "rejected_by_customer" and event["comment"]), "",
         ),
         edit_url=None,
-        action_notice=" ".join(get_flashed_messages(category_filter=[f"executor-ticket-{ticket_id}"])),
+        action_notice=" ".join(get_flashed_messages(
+            category_filter=[f"executor-ticket-{ticket_id}"])),
         action_error=action_error,
         reject_error=reject_error,
         reject_comment=reject_comment,
@@ -573,7 +594,8 @@ def _resident_ticket(ticket_id):
 
 
 def _ticket_history(ticket_id):
-    history = _ticket_data(api_client.get_ticket_history(g.access_token, ticket_id))
+    history = _ticket_data(
+        api_client.get_ticket_history(g.access_token, ticket_id))
     if not isinstance(history, list):
         abort(502)
     for event in history:
@@ -602,10 +624,12 @@ def _form_values(ticket, dormitories, positions):
         return dict.fromkeys(TICKET_FORM_FIELDS, "")
     values = {name: str(ticket.get(name) or "") for name in TICKET_FORM_FIELDS}
     values["dormitory_id"] = next(
-        (str(d["id"]) for d in dormitories if d["number"] == ticket["dormitory_number"]), ""
+        (str(d["id"]) for d in dormitories if d["number"]
+         == ticket["dormitory_number"]), ""
     )
     values["position_id"] = next(
-        (str(p["id"]) for p in positions if p["name"] == ticket["position_name"]), ""
+        (str(p["id"])
+         for p in positions if p["name"] == ticket["position_name"]), ""
     )
     return values
 
@@ -650,14 +674,17 @@ def _ticket_form(ticket=None, rejection_reason=""):
         else:
             payload = ticket_payload(values)
             if editing_pending:
-                response = api_client.edit_ticket(g.access_token, ticket_id, payload)
+                response = api_client.edit_ticket(
+                    g.access_token, ticket_id, payload)
             elif editing:
-                response = api_client.resubmit_ticket(g.access_token, ticket_id, payload)
+                response = api_client.resubmit_ticket(
+                    g.access_token, ticket_id, payload)
             else:
                 submission_key = request.form.get("idempotency_key", "")
                 if not submission_key:
                     submission_key = secrets.token_urlsafe(24)
-                response = api_client.create_ticket(g.access_token, payload, submission_key)
+                response = api_client.create_ticket(
+                    g.access_token, payload, submission_key)
             check_api_access(response)
             if response is not None and response.status_code == (204 if editing else 201):
                 if editing:
@@ -665,13 +692,17 @@ def _ticket_form(ticket=None, rejection_reason=""):
                     flash(notice, f"ticket_action_{ticket_id}")
                     return redirect(cancel_url, code=303)
                 created = _read_json(response)
-                number = created.get("id") if isinstance(created, dict) else None
-                label = f"Заявка №{number}" if _positive_id(number) else "Заявка"
+                number = created.get("id") if isinstance(
+                    created, dict) else None
+                label = f"Заявка №{number}" if _positive_id(
+                    number) else "Заявка"
                 flash(f"{label} создана и ожидает принятия.", "ticket_created")
                 return redirect(url_for("my_tickets"), code=303)
-            form_error, status = _submission_error(response, calculates_priority=True)
+            form_error, status = _submission_error(
+                response, calculates_priority=True)
 
-    submission_key = request.form.get("idempotency_key", "") if request.method == "POST" else ""
+    submission_key = request.form.get(
+        "idempotency_key", "") if request.method == "POST" else ""
     if not submission_key and not editing:
         submission_key = secrets.token_urlsafe(24)
 
@@ -680,7 +711,8 @@ def _ticket_form(ticket=None, rejection_reason=""):
         form_title=f"Редактирование заявки №{ticket_id}" if editing else "Создание заявки",
         form_action=form_action,
         idempotency_key=submission_key,
-        submit_label=("Сохранить изменения" if editing_pending else "Отправить повторно") if editing else "Отправить заявку",
+        submit_label=(
+            "Сохранить изменения" if editing_pending else "Отправить повторно") if editing else "Отправить заявку",
         cancel_url=cancel_url,
         rejection_reason=rejection_reason,
         edit_url=None,
@@ -770,8 +802,10 @@ def _render_ticket_detail(ticket, action_error="", return_error="", return_comme
     return render_template(
         "ticket_detail.html",
         ticket=ticket,
-        position_label=POSITION_LABELS.get(ticket["position_name"], ticket["position_name"]),
-        status_label=TICKET_STATUS_LABELS.get(ticket["status"], "Неизвестный статус"),
+        position_label=POSITION_LABELS.get(
+            ticket["position_name"], ticket["position_name"]),
+        status_label=TICKET_STATUS_LABELS.get(
+            ticket["status"], "Неизвестный статус"),
         history=history,
         history_labels=TICKET_HISTORY_LABELS,
         history_actor_names=actor_names,
@@ -779,8 +813,10 @@ def _render_ticket_detail(ticket, action_error="", return_error="", return_comme
         detail_url=url_for("ticket_detail", **navigation),
         edit_url=url_for("edit_ticket", **navigation) if can_edit else None,
         can_cancel=can_cancel,
-        rejection_reason=_rejection_reason(history) if ticket["status"] == "rejected_by_executor" else "",
-        action_notice=" ".join(get_flashed_messages(category_filter=[f"ticket_action_{ticket['id']}"])),
+        rejection_reason=_rejection_reason(
+            history) if ticket["status"] == "rejected_by_executor" else "",
+        action_notice=" ".join(get_flashed_messages(
+            category_filter=[f"ticket_action_{ticket['id']}"])),
         action_error=action_error,
         return_error=return_error,
         return_comment=return_comment,

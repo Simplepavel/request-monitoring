@@ -132,7 +132,7 @@ namespace
             curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(requestText.size()));
             curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, appendResponse);
             curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseBody);
-            curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 12000L);
+            curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 60000L);
             curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 3000L);
             curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 
