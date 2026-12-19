@@ -4,7 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 )
+
+var ErrExecutorAssignmentConflict = errors.New("executor cannot be assigned with current profile or tickets")
+var ErrAdminUnavailable = errors.New("admin profile is unavailable")
 
 func (repo *Repository) CanManageDormitory(
 	ctx context.Context,
@@ -57,6 +62,52 @@ func (repo *Repository) AssignExecutor(
 		return fmt.Errorf("начать транзакцию назначения исполнителя: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, assignment.UserID); err != nil {
+		return fmt.Errorf("заблокировать профиль исполнителя: %w", err)
+	}
+
+	var accountActive bool
+	if err := tx.QueryRow(ctx, `SELECT is_active FROM users WHERE id = $1`, assignment.UserID).Scan(&accountActive); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrExecutorUnavailable
+		}
+		return fmt.Errorf("проверить пользователя для назначения: %w", err)
+	}
+	if !accountActive {
+		return ErrExecutorUnavailable
+	}
+
+	var existingDormitoryID, existingPositionID int64
+	err = tx.QueryRow(ctx, `
+		SELECT dormitory_id, position_id
+		FROM executor_profiles
+		WHERE user_id = $1
+		FOR UPDATE
+	`, assignment.UserID).Scan(&existingDormitoryID, &existingPositionID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("прочитать профиль исполнителя: %w", err)
+	}
+	if err == nil {
+		if existingDormitoryID != assignment.DormitoryID {
+			return ErrExecutorAssignmentConflict
+		}
+		if existingPositionID != assignment.PositionID {
+			var hasOpenTickets bool
+			if err := tx.QueryRow(ctx, `
+				SELECT EXISTS (
+					SELECT 1 FROM tickets ticket
+					JOIN ticket_statuses status ON status.id = ticket.status_id
+					WHERE ticket.assignee_id = $1
+					  AND status.name NOT IN ('completed', 'cancelled')
+				)
+			`, assignment.UserID).Scan(&hasOpenTickets); err != nil {
+				return fmt.Errorf("проверить незавершённые заявки исполнителя: %w", err)
+			}
+			if hasOpenTickets {
+				return ErrExecutorAssignmentConflict
+			}
+		}
+	}
 
 	var executorRoleID int64
 
@@ -82,8 +133,7 @@ func (repo *Repository) AssignExecutor(
 		INSERT INTO executor_profiles (user_id, dormitory_id, position_id)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (user_id) DO UPDATE
-		SET dormitory_id = EXCLUDED.dormitory_id,
-		    position_id = EXCLUDED.position_id
+		SET position_id = EXCLUDED.position_id
 	`, assignment.UserID, assignment.DormitoryID, assignment.PositionID)
 	if err != nil {
 		return fmt.Errorf("создать профиль исполнителя: %w", err)
@@ -147,6 +197,36 @@ func (repo *Repository) AssignAdmin(
 		return fmt.Errorf("сохранить назначение администратора: %w", err)
 	}
 
+	return nil
+}
+
+func (repo *Repository) DeactivateAdmin(ctx context.Context, userID int64) error {
+	tx, err := repo.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("начать снятие роли администратора: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE admin_profiles
+		SET is_active = FALSE, deactivated_at = NOW()
+		WHERE user_id = $1 AND is_active
+	`, userID)
+	if err != nil {
+		return fmt.Errorf("деактивировать профиль администратора: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrAdminUnavailable
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM user_roles
+		WHERE user_id = $1 AND role_id = (SELECT id FROM roles WHERE name = 'admin')
+	`, userID); err != nil {
+		return fmt.Errorf("снять роль администратора: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("сохранить снятие роли администратора: %w", err)
+	}
 	return nil
 }
 

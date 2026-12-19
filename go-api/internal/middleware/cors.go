@@ -15,7 +15,7 @@ func CORS(allowedOrigin string, next http.Handler) http.Handler {
 			)
 			w.Header().Set(
 				"Access-Control-Allow-Headers",
-				"Authorization, Content-Type",
+				"Authorization, Content-Type, Idempotency-Key",
 			)
 			w.Header().Set("Access-Control-Max-Age", "600")
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -53,6 +54,10 @@ func (h *Handler) AssignExecutor(w http.ResponseWriter, r *http.Request) {
 	)
 	if errors.Is(err, service.ErrForbidden) {
 		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
+		return
+	}
+	if errors.Is(err, service.ErrCannotAssignExecutor) {
+		writeJSONError(w, http.StatusConflict, "исполнителя нельзя назначить: проверьте его профиль и незавершённые заявки")
 		return
 	}
 	if err != nil {
@@ -111,6 +116,42 @@ func (h *Handler) AssignAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type deactivateAdminRequest struct {
+	UserID int64 `json:"user_id"`
+}
+
+func (h *Handler) DeactivateAdmin(w http.ResponseWriter, r *http.Request) {
+	var req deactivateAdminRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil || req.UserID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "Некорректный пользователь")
+		return
+	}
+	managerID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "Необходим вход в систему")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	err := h.adminService.DeactivateAdmin(ctx, managerID, req.UserID)
+	if errors.Is(err, service.ErrForbidden) {
+		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
+		return
+	}
+	if errors.Is(err, service.ErrCannotDeactivateAdmin) {
+		writeJSONError(w, http.StatusConflict, "администратор не найден или уже отключён")
+		return
+	}
+	if err != nil {
+		log.Printf("ошибка снятия роли администратора: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "не удалось снять роль администратора")
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -260,6 +301,7 @@ type adminTicketResponse struct {
 	Description         string    `json:"description"`
 	StatusName          string    `json:"status"`
 	Priority            int       `json:"priority"`
+	PriorityState       string    `json:"priority_state"`
 	AuthorName          string    `json:"author_name"`
 	AuthorEmail         string    `json:"author_email"`
 	AssigneeName        string    `json:"assignee_name"`
@@ -301,6 +343,7 @@ func (h *Handler) ListAdminTickets(w http.ResponseWriter, r *http.Request) {
 			Description:         ticket.Description,
 			StatusName:          ticket.StatusName,
 			Priority:            ticket.Priority,
+			PriorityState:       ticket.PriorityState,
 			AuthorName:          ticket.AuthorName,
 			AuthorEmail:         ticket.AuthorEmail,
 			AssigneeName:        ticket.AssigneeName,
@@ -313,6 +356,92 @@ func (h *Handler) ListAdminTickets(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("ошибка отправки списка заявок администратора: %v", err)
 	}
+}
+
+type setTicketPriorityRequest struct {
+	Priority int `json:"priority"`
+}
+
+func (h *Handler) SetTicketPriority(w http.ResponseWriter, r *http.Request) {
+	ticketID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || ticketID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "некорректный ID заявки")
+		return
+	}
+	var req setTicketPriorityRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "Некорректный JSON")
+		return
+	}
+	managerID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "Необходим вход в систему")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	err = h.adminService.SetTicketPriority(ctx, managerID, ticketID, req.Priority)
+	if errors.Is(err, service.ErrForbidden) {
+		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
+		return
+	}
+	if errors.Is(err, service.ErrInvalidTicketPriority) {
+		writeJSONError(w, http.StatusBadRequest, "приоритет должен быть от 1 до 4")
+		return
+	}
+	if errors.Is(err, service.ErrCannotManageTicket) {
+		writeJSONError(w, http.StatusConflict, "заявку нельзя изменить")
+		return
+	}
+	if err != nil {
+		log.Printf("ошибка изменения приоритета заявки: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "не удалось изменить приоритет заявки")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type reassignTicketRequest struct {
+	ExecutorID int64 `json:"executor_id"`
+}
+
+func (h *Handler) ReassignTicket(w http.ResponseWriter, r *http.Request) {
+	ticketID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || ticketID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "некорректный ID заявки")
+		return
+	}
+	var req reassignTicketRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil || req.ExecutorID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "некорректный исполнитель")
+		return
+	}
+	managerID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "Необходим вход в систему")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	err = h.adminService.ReassignTicket(ctx, managerID, ticketID, req.ExecutorID)
+	if errors.Is(err, service.ErrForbidden) {
+		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
+		return
+	}
+	if errors.Is(err, service.ErrCannotManageTicket) {
+		writeJSONError(w, http.StatusConflict, "заявку нельзя переназначить этому исполнителю")
+		return
+	}
+	if err != nil {
+		log.Printf("ошибка переназначения заявки: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "не удалось переназначить заявку")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type searchUserResponse struct {

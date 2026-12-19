@@ -89,6 +89,10 @@ func main() {
 		middleware.RequireAuth(authService, http.HandlerFunc(h.AssignAdmin)),
 	)
 	mux.Handle(
+		"POST /admin/admins/deactivate",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.DeactivateAdmin)),
+	)
+	mux.Handle(
 		"GET /admin/executors",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.ListExecutors)),
 	)
@@ -104,6 +108,14 @@ func main() {
 	mux.Handle(
 		"POST /tickets",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.CreateTicket)),
+	)
+	mux.Handle(
+		"PUT /tickets/{id}",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.EditTicket)),
+	)
+	mux.Handle(
+		"POST /tickets/{id}/cancel",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.CancelTicket)),
 	)
 	mux.Handle(
 		"GET /tickets/available",
@@ -153,6 +165,14 @@ func main() {
 		"GET /admin/tickets",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.ListAdminTickets)),
 	)
+	mux.Handle(
+		"PATCH /admin/tickets/{id}/priority",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.SetTicketPriority)),
+	)
+	mux.Handle(
+		"PATCH /admin/tickets/{id}/assignee",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.ReassignTicket)),
+	)
 
 	mux.Handle(
 		"GET /tickets/{id}",
@@ -172,6 +192,7 @@ func main() {
 	handler := middleware.CORS(frontendOrigin, mux)
 
 	startTicketAutoCloser(ticketService)
+	go ticketService.RunPriorityWorker(context.Background())
 	log.Println("HTTP-сервер запущен на порту", port)
 
 	err = http.ListenAndServe(":"+port, handler)
