@@ -155,7 +155,7 @@ func (service *TicketService) processOnePriorityJob(ctx context.Context) (bool, 
 		return false, err
 	}
 
-	requestCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	if service.classifier == nil {
 		err = errors.New("сервис приоритетов не настроен")
