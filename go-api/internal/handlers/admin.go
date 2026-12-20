@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Simplepavel/request-monitoring/go-api/internal/middleware"
-	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
-	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/Simplepavel/request-monitoring/go-api/internal/middleware"
+	"github.com/Simplepavel/request-monitoring/go-api/internal/repository"
+	"github.com/Simplepavel/request-monitoring/go-api/internal/service"
 )
 
 type assignExecutorRequest struct {
@@ -67,6 +68,43 @@ func (h *Handler) AssignExecutor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) ListAdmins(w http.ResponseWriter, r *http.Request) {
+	managerID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "Необходим вход в систему")
+		return
+	}
+
+	var dormitoryID *int64
+	if values, provided := r.URL.Query()["dormitory_id"]; provided {
+		id, err := strconv.ParseInt(values[0], 10, 64)
+		if len(values) != 1 || err != nil || id <= 0 {
+			writeJSONError(w, http.StatusBadRequest, "неверный ID общежития")
+			return
+		}
+		dormitoryID = &id
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	admins, err := h.adminService.ListAdmins(ctx, managerID, dormitoryID)
+	if errors.Is(err, service.ErrForbidden) {
+		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
+		return
+	}
+	if err != nil {
+		log.Printf("ошибка получения списка администраторов: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "не удалось получить список администраторов")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(admins); err != nil {
+		log.Printf("ошибка отправки списка администраторов: %v", err)
+	}
 }
 
 type assignAdminRequest struct {

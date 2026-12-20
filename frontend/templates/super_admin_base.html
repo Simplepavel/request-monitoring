@@ -2,7 +2,7 @@
 
 {% block workspace_navigation %}
         <nav class="workspace-nav" aria-label="Навигация суперадминистратора">
-            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('super_admin.assign_admin') }}" aria-current="page">Назначение администратора</a>
+            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('super_admin.index') }}" aria-current="{{ 'page' if request.endpoint == 'super_admin.index' else 'location' }}">Администраторы</a>
             <a class="workspace-nav-link" href="{{ url_for('profile') }}">Профиль</a>
         </nav>
 {% endblock %}

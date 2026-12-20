@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block page_content %}
-            <a class="admin-back-link" href="{{ url_for('profile') }}">← Профиль</a>
+            <a class="admin-back-link" href="{{ url_for('super_admin.index') }}">← Администраторы</a>
             <h1 class="workspace-title" id="page-title">Назначение администратора</h1>
 
             {% if action_notice %}<p class="admin-notice" role="status">{{ action_notice }}</p>{% endif %}
@@ -69,7 +69,7 @@
                 {% if errors.get('dormitory_id') %}<p class="admin-field-error" id="dormitory-error" role="alert">{{ errors.dormitory_id }}</p>{% endif %}
                 <div class="admin-assignment-actions">
                     <button class="workspace-button workspace-button--primary" type="submit" name="action" value="assign"{% if not candidates %} disabled{% endif %}>Назначить администратором</button>
-                    <a class="workspace-button admin-executor-toggle" href="{{ url_for('profile') }}">Отмена</a>
+                    <a class="workspace-button admin-executor-toggle" href="{{ url_for('super_admin.index') }}">Отмена</a>
                 </div>
             </form>
             {% elif search_requested and not search_error %}

@@ -146,6 +146,36 @@ func (repo *Repository) AssignExecutor(
 	return nil
 }
 
+type AdminListItem struct {
+	UserID          int64  `json:"user_id"`
+	LastName        string `json:"last_name"`
+	FirstName       string `json:"first_name"`
+	MiddleName      string `json:"middle_name"`
+	Email           string `json:"email"`
+	Phone           string `json:"phone"`
+	DormitoryID     int64  `json:"dormitory_id"`
+	DormitoryNumber int    `json:"dormitory_number"`
+}
+
+func (repo *Repository) ListAdmins(ctx context.Context, dormitoryID *int64) ([]AdminListItem, error) {
+	rows, err := repo.db.Query(ctx, `
+		SELECT ap.user_id, u.last_name, u.first_name, COALESCE(u.middle_name, '') AS middle_name,
+		       u.email, u.phone, ap.dormitory_id, d.number AS dormitory_number
+		FROM admin_profiles ap
+		JOIN users u ON u.id = ap.user_id
+		JOIN user_roles ur ON ur.user_id = u.id
+		JOIN roles r ON r.id = ur.role_id AND r.name = 'admin'
+		JOIN dormitories d ON d.id = ap.dormitory_id
+		WHERE ap.is_active AND u.is_active
+		  AND ($1::BIGINT IS NULL OR ap.dormitory_id = $1)
+		ORDER BY d.number, u.last_name, u.first_name, u.middle_name, u.id
+	`, dormitoryID)
+	if err != nil {
+		return nil, fmt.Errorf("получить список администраторов: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByName[AdminListItem])
+}
+
 type AdminAssignment struct {
 	UserID      int64
 	DormitoryID int64
@@ -241,6 +271,7 @@ func (repo *Repository) IsActiveSuperAdmin(
 			SELECT 1
 			FROM user_roles ur
 			JOIN roles r ON r.id = ur.role_id
+			JOIN users u ON u.id = ur.user_id AND u.is_active
 			JOIN super_admin_profiles sap ON sap.user_id = ur.user_id
 			WHERE ur.user_id = $1
 			  AND r.name = 'super_admin'

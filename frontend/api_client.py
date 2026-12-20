@@ -133,6 +133,12 @@ def reassign_ticket(token, ticket_id, executor_id):
 def get_admin_executors(token):
     return _get("/admin/executors", token)
 
+def get_admins(token, dormitory_id=None):
+    endpoint = "/admin/admins"
+    if dormitory_id is not None:
+        endpoint += "?" + urlencode({"dormitory_id": dormitory_id})
+    return _get(endpoint, token)
+
 def search_admin_users(token, query):
     return _get("/admin/users?" + urlencode({"q": query}), token)
 

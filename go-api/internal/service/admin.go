@@ -59,6 +59,21 @@ func (service *AdminService) AssignExecutor( //назначить исполни
 	return nil
 }
 
+func (service *AdminService) ListAdmins(
+	ctx context.Context,
+	managerID int64,
+	dormitoryID *int64,
+) ([]repository.AdminListItem, error) {
+	isSuperAdmin, err := service.repo.IsActiveSuperAdmin(ctx, managerID)
+	if err != nil {
+		return nil, fmt.Errorf("проверить права супер-администратора: %w", err)
+	}
+	if !isSuperAdmin {
+		return nil, ErrForbidden
+	}
+	return service.repo.ListAdmins(ctx, dormitoryID)
+}
+
 func (service *AdminService) AssignAdmin( // назначить админа
 	ctx context.Context,
 	managerID int64,
