@@ -4,7 +4,6 @@
 
 {% block page_content %}
             <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
-            <p class="executor-intro">Сначала показаны более срочные заявки, при равном приоритете — более ранние.</p>
 
             <form class="admin-filters" action="{{ url_for('admin_tickets') }}" method="get" aria-label="Фильтры заявок">
                 <div class="admin-filter-field">
