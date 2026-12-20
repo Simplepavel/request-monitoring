@@ -67,6 +67,12 @@
     align-items: start;
 }
 
+@media (min-width: 901px) {
+    .ticket-detail-body {
+        grid-template-columns: minmax(0, 1fr) 300px;
+    }
+}
+
 .admin-ticket-people {
     display: grid;
     gap: 20px;
@@ -78,6 +84,96 @@
     color: #60666F;
     font-size: 18px;
     font-weight: 400;
+}
+
+.admin-ticket-actions h2 {
+    margin: 0 0 20px;
+    color: #8A3428;
+    font-size: 28px;
+    line-height: 36px;
+}
+
+.admin-ticket-actions form + form {
+    margin-top: 24px;
+}
+
+.admin-priority-form {
+    align-items: flex-end;
+}
+
+.admin-priority-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.admin-priority-form legend {
+    margin-bottom: 12px;
+    padding: 0;
+    color: #60666F;
+    font-size: 20px;
+    line-height: 1.3;
+}
+
+.admin-priority-options {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 12px;
+}
+
+.admin-priority-options .ticket-priority {
+    min-height: 44px;
+    border: 2px solid transparent;
+    cursor: pointer;
+}
+
+.admin-priority-options .ticket-priority::before {
+    content: none;
+}
+
+.admin-priority-options input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    color: inherit;
+    accent-color: currentColor;
+    cursor: inherit;
+}
+
+.admin-priority-options label:has(input:checked) {
+    border-color: currentColor;
+}
+
+.admin-priority-options label:has(input:focus-visible) {
+    outline: 2px solid #8A3428;
+    outline-offset: 3px;
+}
+
+.admin-priority-form .admin-field-error {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+@media (max-width: 800px) {
+    .admin-priority-form fieldset {
+        width: 100%;
+    }
+
+    .admin-priority-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 400px) {
+    .admin-ticket-people .admin-contact-email {
+        font-size: 16px;
+    }
+
+    .admin-priority-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media (max-width: 600px) {

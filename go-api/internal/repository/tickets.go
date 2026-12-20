@@ -210,6 +210,7 @@ func (repo *Repository) SaveTicketPriority(ctx context.Context, ticketID int64, 
 		    priority_state = 'classified',
 		    priority_retry_at = NULL
 		WHERE id = $2 AND priority_state = 'processing'
+		  AND status_id IN (SELECT id FROM ticket_statuses WHERE NOT is_final)
 	`, priority, ticketID)
 	if err != nil {
 		return fmt.Errorf("сохранить результат классификации: %w", err)
@@ -226,6 +227,7 @@ func (repo *Repository) MarkTicketPriorityUnavailable(ctx context.Context, ticke
 		SET priority_state = 'unavailable',
 		    priority_retry_at = NOW() + INTERVAL '5 minutes'
 		WHERE id = $1 AND priority_state = 'processing'
+		  AND status_id IN (SELECT id FROM ticket_statuses WHERE NOT is_final)
 	`, ticketID)
 	if err != nil {
 		return fmt.Errorf("назначить повторную попытку классификации: %w", err)
@@ -1513,6 +1515,7 @@ func (repo *Repository) SetTicketPriority(ctx context.Context, managerID, ticket
 		    priority_state = 'manual',
 		    priority_retry_at = NULL
 		WHERE id = $2
+		  AND status_id IN (SELECT id FROM ticket_statuses WHERE NOT is_final)
 		  AND (
 			  EXISTS (
 				  SELECT 1 FROM tickets ticket

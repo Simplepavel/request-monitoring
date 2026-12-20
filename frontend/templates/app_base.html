@@ -18,9 +18,6 @@
             <a class="workspace-nav-link{% if request.endpoint == 'profile' %} workspace-nav-link--current{% endif %}" href="{{ url_for('profile') }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>Профиль</a>
         </nav>
         {% endblock %}
-        <button class="workspace-notifications" type="button" aria-label="Уведомления" title="Уведомления пока недоступны" disabled>
-            <span class="workspace-bell" aria-hidden="true"></span>
-        </button>
 {% endblock %}
 
 {% block content %}

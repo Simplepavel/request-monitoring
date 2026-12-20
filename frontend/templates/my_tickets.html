@@ -33,7 +33,7 @@
                             </div>
                             <div class="ticket-card-meta">
                                 <span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>
-                                <span class="ticket-status">Приоритет {{ ticket.priority }}</span>
+                                {% include "_ticket_priority.html" %}
                                 <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
                             </div>
                         </article>

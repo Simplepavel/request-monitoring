@@ -47,7 +47,6 @@ def index():
 
 def _candidates(query, profiles):
     people = search_registered_users(query)
-    # Поиск возвращает только активные роли. Отключённые профили есть в списке.
     assigned = {p["user_id"] for p in profiles}
     for user in people:
         user["already_executor"] = user["user_id"] in assigned or "executor" in user["roles"]
@@ -55,9 +54,11 @@ def _candidates(query, profiles):
 
 
 def _dormitories(profiles):
-    # /auth/me не содержит общежитие. У обычного администратора список
-    # исполнителей ограничен его общежитием, но он может быть пустым.
-    if profiles and "super_admin" not in g.user["roles"]:
+    if "super_admin" in g.user["roles"]:
+        return catalog_options(api_client.get_dormitories(), "number")
+    if g.admin_dormitory:
+        return [g.admin_dormitory]
+    if profiles:
         first = profiles[0]
         if any(p["dormitory_id"] != first["dormitory_id"] for p in profiles):
             abort(502)
@@ -74,7 +75,7 @@ def _assign(candidates, dormitories, positions, errors):
     dormitory = next((d for d in dormitories if str(d["id"]) == request.form.get("dormitory_id")), None)
     position = next((p for p in positions if str(p["id"]) == request.form.get("position_id")), None)
     if not dormitory:
-        errors["dormitory_id"] = "Выберите своё общежитие"
+        errors["dormitory_id"] = "Выберите свое общежитие"
     if not position:
         errors["position_id"] = "Выберите специальность"
     if errors:
@@ -143,7 +144,7 @@ def set_active(user_id, action):
         return _render_index(profiles, "Исполнитель не найден в вашем списке", 404)
     active = action == "activate"
     if not profile["account_active"] or profile["is_active"] == active:
-        return _render_index(profiles, "Проверьте статус исполнителя и его учётной записи", 409)
+        return _render_index(profiles, "Проверьте статус исполнителя и его учетной записи", 409)
 
     response = api_client.set_executor_active(g.access_token, user_id, profile["dormitory_id"], active=active)
     if response is not None and response.status_code in (400, 404, 409):

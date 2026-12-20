@@ -11,35 +11,52 @@
 
 {% block ticket_back_label %}Заявки общежития{% endblock %}
 
+{% macro contact_email(email) %}
+    {% if email %}
+        {% set local_part, at, domain = email.rpartition('@') %}
+        <p class="admin-contact-email">{{ local_part }}{{ at }}<wbr>{{ domain }}</p>
+    {% endif %}
+{% endmacro %}
+
 {% block ticket_sidebar %}
                 <aside class="admin-ticket-people" aria-label="Участники заявки">
                     <section class="ticket-detail-assignee" aria-labelledby="author-title">
                         <h2 id="author-title">Автор заявки</h2>
                         <p>{{ ticket.author_name }}</p>
-                        <p class="admin-contact-email">{{ ticket.author_email }}</p>
+                        {{ contact_email(ticket.author_email) }}
                     </section>
                     <section class="ticket-detail-assignee" aria-labelledby="assignee-title">
                         <h2 id="assignee-title">Исполнитель</h2>
                         <p>{{ ticket.assignee_name or 'Еще не назначен' }}</p>
-                        {% if ticket.assignee_email %}<p class="admin-contact-email">{{ ticket.assignee_email }}</p>{% endif %}
+                        {{ contact_email(ticket.assignee_email) }}
                     </section>
                 </aside>
 {% endblock %}
 
 {% block ticket_actions %}
-            <section class="ticket-confirmation" aria-label="Управление заявкой">
-                <h2>Действия администратора</h2>
-                <form class="ticket-confirmation-actions" method="post" data-single-submit>
+            {% if not ticket.is_final %}
+            <section class="ticket-confirmation admin-ticket-actions" aria-labelledby="admin-actions-title">
+                <h2 id="admin-actions-title">Действия администратора</h2>
+                <form class="ticket-confirmation-actions admin-priority-form" method="post" data-single-submit>
                     <input type="hidden" name="action" value="priority">
-                    <label for="admin-ticket-priority">Приоритет (1 — срочный, 4 — низкий)</label>
-                    <select id="admin-ticket-priority" name="priority" required>
-                        {% for value in (1, 2, 3, 4) %}
-                        <option value="{{ value }}"{% if ticket.priority == value %} selected{% endif %}>{{ value }}</option>
-                        {% endfor %}
-                    </select>
+                    <fieldset{% if priority_error %} aria-describedby="priority-error"{% endif %}>
+                        <legend>Установить приоритет вручную</legend>
+                        <div class="admin-priority-options">
+                            {% for value, (level, label) in priorities.items() %}
+                            <label class="ticket-priority ticket-priority--{{ level }}">
+                                <input type="radio" name="priority" value="{{ value }}" required
+                                       {% if selected_priority == value %}checked{% endif %}>
+                                {{ label }}
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
                     <button class="workspace-button workspace-button--primary" type="submit">Сохранить приоритет</button>
+                    {% if priority_error %}
+                    <p class="admin-field-error" id="priority-error" role="alert">{{ priority_error }}</p>
+                    {% endif %}
                 </form>
-                {% if ticket.assignee_name and ticket.status in ('in_progress', 'awaiting_confirmation', 'rejected_by_customer') %}
+                {% if can_reassign %}
                 <form class="ticket-confirmation-actions" method="post" data-single-submit>
                     <input type="hidden" name="action" value="assignee">
                     <label for="admin-ticket-assignee">Переназначить исполнителя</label>
@@ -53,9 +70,12 @@
                 </form>
                 {% endif %}
             </section>
+            {% endif %}
 {% endblock %}
 {# Admin ticket history is rendered by the base ticket detail template. #}
 {% block ticket_dialogs %}{% endblock %}
 {% block scripts %}
+    {% if not ticket.is_final %}
     <script src="{{ url_for('static', filename='ticket-form.js') }}" defer></script>
+    {% endif %}
 {% endblock %}

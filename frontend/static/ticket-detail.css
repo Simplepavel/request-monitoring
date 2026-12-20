@@ -197,6 +197,10 @@
     margin-top: 32px;
 }
 
+.ticket-confirmation > .workspace-button + form {
+    margin-top: 16px;
+}
+
 .ticket-confirmation-note {
     margin: 0 0 20px;
     color: #60666F;

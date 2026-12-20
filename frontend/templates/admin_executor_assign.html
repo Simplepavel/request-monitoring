@@ -40,7 +40,7 @@
                 <div class="admin-filter-field admin-assignment-position">
                     <label for="assignment-dormitory">Общежитие</label>
                     <select id="assignment-dormitory" name="dormitory_id"{% if errors.get('dormitory_id') %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %} required>
-                        <option value="">Выберите своё общежитие</option>
+                        <option value="">Выберите свое общежитие</option>
                         {% for dormitory in dormitories %}
                         <option value="{{ dormitory.id }}"{% if selected_dormitory == dormitory.id | string %} selected{% endif %}>Общежитие №{{ dormitory.number }}</option>
                         {% endfor %}

@@ -1,10 +1,9 @@
 {% extends "admin_base.html" %}
 
-{% block title %}Заявки общежития{% endblock %}
+{% block title %}Заявки {{ dormitory_label }}{% endblock %}
 
 {% block page_content %}
-            <h1 class="workspace-title" id="page-title">Заявки общежития</h1>
-            <p class="executor-intro">Сначала показаны более срочные заявки, при равном приоритете — более ранние.</p>
+            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
 
             <form class="admin-filters" action="{{ url_for('admin_tickets') }}" method="get" aria-label="Фильтры заявок">
                 <div class="admin-filter-field">
@@ -46,7 +45,7 @@
                             </div>
                             <div class="ticket-card-meta">
                                 <span class="ticket-status">{{ status_labels.get(ticket.status, 'Неизвестный статус') }}</span>
-                                <span class="ticket-status">Приоритет {{ ticket.priority }}</span>
+                                {% include "_ticket_priority.html" %}
                                 <p class="ticket-created">создана <time datetime="{{ ticket.created_at }}">{{ ticket.created_at | ticket_date }}</time></p>
                             </div>
                         </article>
