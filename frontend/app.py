@@ -251,8 +251,11 @@ def _admin_ticket_list():
     for ticket in tickets:
         _prepare_ticket(ticket)
         _check_ticket_fields(ticket)
-        contacts = ("author_name", "author_email",
-                    "assignee_name", "assignee_email")
+        for field in ("author_phone", "assignee_phone"):
+            if ticket.get(field) is None:
+                ticket[field] = ""
+        contacts = ("author_name", "author_email", "author_phone",
+                    "assignee_name", "assignee_email", "assignee_phone")
         if not all(isinstance(ticket.get(key), str) for key in contacts):
             abort(502)
     return tickets

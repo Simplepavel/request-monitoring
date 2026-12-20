@@ -2,6 +2,7 @@
 
 {% block extra_styles %}
     {{ super() }}
+    <meta name="format-detection" content="telephone=no">
     <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
 {% endblock %}
 
@@ -11,10 +12,16 @@
 
 {% block ticket_back_label %}Заявки общежития{% endblock %}
 
-{% macro contact_email(email) %}
-    {% if email %}
-        {% set local_part, at, domain = email.rpartition('@') %}
-        <p class="admin-contact-email">{{ local_part }}{{ at }}<wbr>{{ domain }}</p>
+{% macro contact_details(email, phone) %}
+    {% if email or phone %}
+        <p class="admin-contact-email">
+            {% if email %}
+                {% set local_part, at, domain = email.rpartition('@') %}
+                {{ local_part }}{{ at }}<wbr>{{ domain }}
+            {% endif %}
+            {% if email and phone %}<br>{% endif %}
+            {% if phone %}{{ phone }}{% endif %}
+        </p>
     {% endif %}
 {% endmacro %}
 
@@ -23,12 +30,14 @@
                     <section class="ticket-detail-assignee" aria-labelledby="author-title">
                         <h2 id="author-title">Автор заявки</h2>
                         <p>{{ ticket.author_name }}</p>
-                        {{ contact_email(ticket.author_email) }}
+                        {{ contact_details(ticket.author_email, ticket.author_phone) }}
                     </section>
                     <section class="ticket-detail-assignee" aria-labelledby="assignee-title">
                         <h2 id="assignee-title">Исполнитель</h2>
                         <p>{{ ticket.assignee_name or 'Еще не назначен' }}</p>
-                        {{ contact_email(ticket.assignee_email) }}
+                        {% if ticket.assignee_name %}
+                        {{ contact_details(ticket.assignee_email, ticket.assignee_phone) }}
+                        {% endif %}
                     </section>
                 </aside>
 {% endblock %}

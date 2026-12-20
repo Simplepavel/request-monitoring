@@ -304,8 +304,10 @@ type adminTicketResponse struct {
 	PriorityState       string    `json:"priority_state"`
 	AuthorName          string    `json:"author_name"`
 	AuthorEmail         string    `json:"author_email"`
+	AuthorPhone         string    `json:"author_phone"`
 	AssigneeName        string    `json:"assignee_name"`
 	AssigneeEmail       string    `json:"assignee_email"`
+	AssigneePhone       string    `json:"assignee_phone"`
 	CreatedAt           time.Time `json:"created_at"`
 }
 
@@ -346,8 +348,10 @@ func (h *Handler) ListAdminTickets(w http.ResponseWriter, r *http.Request) {
 			PriorityState:       ticket.PriorityState,
 			AuthorName:          ticket.AuthorName,
 			AuthorEmail:         ticket.AuthorEmail,
+			AuthorPhone:         ticket.AuthorPhone,
 			AssigneeName:        ticket.AssigneeName,
 			AssigneeEmail:       ticket.AssigneeEmail,
+			AssigneePhone:       ticket.AssigneePhone,
 			CreatedAt:           ticket.CreatedAt,
 		})
 	}

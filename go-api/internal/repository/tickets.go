@@ -1471,8 +1471,10 @@ type AdminTicket struct {
 	PriorityState       string
 	AuthorName          string
 	AuthorEmail         string
+	AuthorPhone         string
 	AssigneeName        string
 	AssigneeEmail       string
+	AssigneePhone       string
 	CreatedAt           time.Time
 }
 
@@ -1640,11 +1642,13 @@ func (repo *Repository) GetAdminTickets(
 			t.priority_state,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
+			author.phone,
 			COALESCE(
 				CONCAT_WS(' ', executor.last_name, executor.first_name, executor.middle_name),
 				''
 			),
 			COALESCE(executor.email, ''),
+			COALESCE(executor.phone, ''),
 			t.created_at
 		FROM tickets t
 		JOIN users author ON author.id = t.author_id
@@ -1678,8 +1682,10 @@ func (repo *Repository) GetAdminTickets(
 			&ticket.PriorityState,
 			&ticket.AuthorName,
 			&ticket.AuthorEmail,
+			&ticket.AuthorPhone,
 			&ticket.AssigneeName,
 			&ticket.AssigneeEmail,
+			&ticket.AssigneePhone,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
