@@ -1,7 +1,8 @@
 (() => {
-    document.querySelectorAll("[data-confirm-admin-removal]").forEach((button) => {
-        button.addEventListener("click", (event) => {
-            if (!window.confirm("Снять с выбранного пользователя роль администратора?")) {
+    document.querySelectorAll("form[data-confirm-admin-removal]").forEach((form) => {
+        form.addEventListener("submit", (event) => {
+            const user = form.dataset.confirmAdminRemoval;
+            if (!window.confirm(`Снять роль администратора у пользователя ${user}?`)) {
                 event.preventDefault();
             }
         });

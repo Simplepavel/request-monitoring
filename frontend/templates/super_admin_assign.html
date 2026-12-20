@@ -10,7 +10,6 @@
             <a class="admin-back-link" href="{{ url_for('profile') }}">← Профиль</a>
             <h1 class="workspace-title" id="page-title">Назначение администратора</h1>
 
-            <p class="executor-intro">Найдите пользователя по ФИО или почте и выберите общежитие. Поиск показывает до 20 совпадений.</p>
             {% if action_notice %}<p class="admin-notice" role="status">{{ action_notice }}</p>{% endif %}
             {% if action_error %}<p class="admin-notice admin-notice--error" role="alert">{{ action_error }}</p>{% endif %}
 
@@ -24,22 +23,35 @@
             {% if search_error %}<p class="admin-field-error" id="search-error" role="alert">{{ search_error }}</p>{% endif %}
 
             {% if candidates or errors %}
-            <form class="admin-assignment-form" action="{{ url_for('super_admin.assign_admin') }}" method="post" novalidate>
-                <input type="hidden" name="q" value="{{ query }}">
+            <div class="admin-assignment-form">
                 <fieldset class="admin-user-candidates"{% if errors.get('user_id') %} aria-describedby="user-error" aria-invalid="true"{% endif %}>
                     <legend>Выберите пользователя</legend>
                     {% for user in candidates %}
-                    <label class="admin-user-option" for="candidate-{{ user.user_id }}">
-                        <input id="candidate-{{ user.user_id }}" type="radio" name="user_id" value="{{ user.user_id }}"{% if selected_user == user.user_id | string %} checked{% endif %} required>
-                        <span>
-                            <strong>{{ user.last_name }} {{ user.first_name }}{% if user.middle_name %} {{ user.middle_name }}{% endif %}</strong>
-                            <span class="admin-user-email">{{ user.email }}</span>
-                            {% if 'admin' in user.roles %}<span class="admin-user-email">Роль администратора уже назначена. Выбор нового общежития обновит назначение.</span>{% endif %}
-                        </span>
-                    </label>
+                    {% set full_name = (user.last_name ~ ' ' ~ user.first_name ~ ' ' ~ user.middle_name) | trim %}
+                    <div class="admin-user-option admin-candidate">
+                        <label for="candidate-{{ user.user_id }}">
+                            <input id="candidate-{{ user.user_id }}" type="radio" name="user_id" form="admin-assignment" value="{{ user.user_id }}"{% if selected_user == user.user_id | string %} checked{% endif %} required>
+                            <span>
+                                <strong>{{ full_name }}</strong>
+                                <span class="admin-user-email">{{ user.email }}</span>
+                                {% if 'admin' in user.roles %}<span class="admin-user-email">Роль администратора уже назначена. Выбор нового общежития обновит назначение.</span>{% endif %}
+                            </span>
+                        </label>
+                        {% if 'admin' in user.roles %}
+                        <form action="{{ url_for('super_admin.assign_admin') }}" method="post" data-confirm-admin-removal="{{ full_name }} ({{ user.email }})">
+                            <input type="hidden" name="q" value="{{ query }}">
+                            <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                            <input type="hidden" name="action" value="deactivate">
+                            <button class="workspace-button admin-executor-toggle" type="submit" aria-label="Снять роль администратора у пользователя {{ full_name }}">Снять роль администратора</button>
+                        </form>
+                        {% endif %}
+                    </div>
                     {% endfor %}
                 </fieldset>
                 {% if errors.get('user_id') %}<p class="admin-field-error" id="user-error" role="alert">{{ errors.user_id }}</p>{% endif %}
+            </div>
+            <form id="admin-assignment" action="{{ url_for('super_admin.assign_admin') }}" method="post" novalidate>
+                <input type="hidden" name="q" value="{{ query }}">
                 <div class="admin-filter-field admin-assignment-position">
                     <label for="assignment-dormitory">Общежитие</label>
                     <select id="assignment-dormitory" name="dormitory_id"{% if errors.get('dormitory_id') %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %} required>
@@ -52,12 +64,6 @@
                 {% if errors.get('dormitory_id') %}<p class="admin-field-error" id="dormitory-error" role="alert">{{ errors.dormitory_id }}</p>{% endif %}
                 <div class="admin-assignment-actions">
                     <button class="workspace-button workspace-button--primary" type="submit" name="action" value="assign"{% if not candidates %} disabled{% endif %}>Назначить администратором</button>
-                    {% if selected_user %}
-                    {% set selected = candidates | selectattr('user_id', 'equalto', selected_user | int) | first %}
-                    {% if selected and 'admin' in selected.roles %}
-                    <button class="workspace-button admin-executor-toggle" type="submit" name="action" value="deactivate" formnovalidate data-confirm-admin-removal>Снять роль администратора</button>
-                    {% endif %}
-                    {% endif %}
                     <a class="workspace-button admin-executor-toggle" href="{{ url_for('profile') }}">Отмена</a>
                 </div>
             </form>

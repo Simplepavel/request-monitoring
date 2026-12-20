@@ -340,7 +340,27 @@
     outline-offset: 4px;
 }
 
-.admin-user-option > span {
+.admin-candidate {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.admin-candidate label {
+    display: flex;
+    align-items: flex-start;
+    flex: 1 1 320px;
+    min-width: 0;
+    gap: 14px;
+    cursor: pointer;
+}
+
+.admin-candidate form {
+    max-width: 100%;
+    margin: 0;
+}
+
+.admin-user-option > span,
+.admin-candidate label > span {
     min-width: 0;
 }
 
@@ -428,6 +448,8 @@ html.admin-dialog-open {
 @media (max-width: 600px) {
     .admin-executors-heading .workspace-button,
     .admin-assignment-actions .workspace-button,
+    .admin-candidate form,
+    .admin-candidate .workspace-button,
     .admin-dialog-actions .workspace-button {
         width: 100%;
     }
