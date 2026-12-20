@@ -47,18 +47,6 @@
                             {% with priority_in_detail=true %}
                             {% include "_ticket_priority.html" %}
                             {% endwith %}
-                            {% if ticket.priority_state in ('pending', 'processing', 'unavailable') %}
-                            <p class="ticket-priority-note">
-                                {% if ticket.priority_state == 'unavailable' %}
-                                Сервис оценки временно недоступен.
-                                {% else %}
-                                Сервис автоматически уточняет оценку.
-                                {% endif %}
-                                {% if ticket.priority in (1, 2, 3, 4) %}
-                                Предварительный приоритет — {{ ticket.priority }}.
-                                {% endif %}
-                            </p>
-                            {% endif %}
                         </dd>
                     </div>
                     {% if ticket.location_description %}

@@ -78,10 +78,8 @@ TICKET_PRIORITIES = {
 def ticket_priority(ticket):
     state = ticket.get("priority_state")
     priority = ticket.get("priority")
-    if state in ("pending", "processing"):
+    if state in ("pending", "processing", "unavailable"):
         return "pending", "Определяется"
-    if state == "unavailable":
-        return "unavailable", "Предварительный"
     return TICKET_PRIORITIES.get(
         priority, ("unknown", "Не указан")
     )
