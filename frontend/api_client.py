@@ -127,9 +127,6 @@ def _patch(endpoint, payload, token):
 def set_ticket_priority(token, ticket_id, priority):
     return _patch(f"/admin/tickets/{ticket_id}/priority", {"priority": priority}, token)
 
-def reassign_ticket(token, ticket_id, executor_id):
-    return _patch(f"/admin/tickets/{ticket_id}/assignee", {"executor_id": executor_id}, token)
-
 def get_admin_executors(token):
     return _get("/admin/executors", token)
 

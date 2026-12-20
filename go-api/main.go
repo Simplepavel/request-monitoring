@@ -177,10 +177,6 @@ func main() {
 		"PATCH /admin/tickets/{id}/priority",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.SetTicketPriority)),
 	)
-	mux.Handle(
-		"PATCH /admin/tickets/{id}/assignee",
-		middleware.RequireAuth(authService, http.HandlerFunc(h.ReassignTicket)),
-	)
 
 	mux.Handle(
 		"GET /tickets/{id}",

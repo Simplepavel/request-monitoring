@@ -289,24 +289,3 @@ func (service *AdminService) SetTicketPriority(ctx context.Context, managerID, t
 	}
 	return nil
 }
-
-func (service *AdminService) ReassignTicket(ctx context.Context, managerID, ticketID, executorID int64) error {
-	if managerID <= 0 || ticketID <= 0 || executorID <= 0 {
-		return ErrCannotManageTicket
-	}
-	allowed, err := service.repo.CanManageTicket(ctx, managerID, ticketID)
-	if err != nil {
-		return fmt.Errorf("проверить права на переназначение: %w", err)
-	}
-	if !allowed {
-		return ErrForbidden
-	}
-	err = service.repo.ReassignTicket(ctx, ticketID, executorID, managerID)
-	if errors.Is(err, repository.ErrTicketUnavailable) {
-		return ErrCannotManageTicket
-	}
-	if err != nil {
-		return fmt.Errorf("переназначить заявку: %w", err)
-	}
-	return nil
-}

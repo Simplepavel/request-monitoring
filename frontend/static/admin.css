@@ -93,10 +93,6 @@
     line-height: 36px;
 }
 
-.admin-ticket-actions form + form {
-    margin-top: 24px;
-}
-
 .admin-priority-form {
     align-items: flex-end;
 }

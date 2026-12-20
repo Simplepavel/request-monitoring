@@ -490,47 +490,6 @@ func (h *Handler) SetTicketPriority(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-type reassignTicketRequest struct {
-	ExecutorID int64 `json:"executor_id"`
-}
-
-func (h *Handler) ReassignTicket(w http.ResponseWriter, r *http.Request) {
-	ticketID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || ticketID <= 0 {
-		writeJSONError(w, http.StatusBadRequest, "некорректный ID заявки")
-		return
-	}
-	var req reassignTicketRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&req); err != nil || req.ExecutorID <= 0 {
-		writeJSONError(w, http.StatusBadRequest, "некорректный исполнитель")
-		return
-	}
-	managerID, ok := middleware.UserIDFromContext(r.Context())
-	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "Необходим вход в систему")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	err = h.adminService.ReassignTicket(ctx, managerID, ticketID, req.ExecutorID)
-	if errors.Is(err, service.ErrForbidden) {
-		writeJSONError(w, http.StatusForbidden, "недостаточно прав")
-		return
-	}
-	if errors.Is(err, service.ErrCannotManageTicket) {
-		writeJSONError(w, http.StatusConflict, "заявку нельзя переназначить этому исполнителю")
-		return
-	}
-	if err != nil {
-		log.Printf("ошибка переназначения заявки: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "не удалось переназначить заявку")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 type searchUserResponse struct {
 	UserID         int64                 `json:"user_id"`
 	LastName       string                `json:"last_name"`
