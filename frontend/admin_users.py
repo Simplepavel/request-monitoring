@@ -29,4 +29,11 @@ def search_registered_users(query):
         roles = user.get("roles")
         if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
             abort(502)
+        dormitory = user.get("admin_dormitory")
+        if dormitory is not None and (
+            not isinstance(dormitory, dict)
+            or not positive_id(dormitory.get("id"))
+            or not positive_id(dormitory.get("number"))
+        ):
+            abort(502)
     return people

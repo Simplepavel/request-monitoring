@@ -34,7 +34,12 @@
                             <span>
                                 <strong>{{ full_name }}</strong>
                                 <span class="admin-user-email">{{ user.email }}</span>
-                                {% if 'admin' in user.roles %}<span class="admin-user-email">Роль администратора уже назначена. Выбор нового общежития обновит назначение.</span>{% endif %}
+                                {% if 'admin' in user.roles %}
+                                <span class="admin-user-email">
+                                    <strong>Администратор{% if user.admin_dormitory %} общежития №{{ user.admin_dormitory.number }}{% endif %}</strong>
+                                </span>
+                                <span class="admin-user-email">Выбор нового общежития обновит назначение.</span>
+                                {% endif %}
                             </span>
                         </label>
                         {% if 'admin' in user.roles %}

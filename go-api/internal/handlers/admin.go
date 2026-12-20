@@ -449,12 +449,13 @@ func (h *Handler) ReassignTicket(w http.ResponseWriter, r *http.Request) {
 }
 
 type searchUserResponse struct {
-	UserID     int64    `json:"user_id"`
-	LastName   string   `json:"last_name"`
-	FirstName  string   `json:"first_name"`
-	MiddleName string   `json:"middle_name"`
-	Email      string   `json:"email"`
-	Roles      []string `json:"roles"`
+	UserID         int64                 `json:"user_id"`
+	LastName       string                `json:"last_name"`
+	FirstName      string                `json:"first_name"`
+	MiddleName     string                `json:"middle_name"`
+	Email          string                `json:"email"`
+	Roles          []string              `json:"roles"`
+	AdminDormitory *repository.Dormitory `json:"admin_dormitory,omitempty"`
 }
 
 func (h *Handler) SearchUsers(w http.ResponseWriter, r *http.Request) {
@@ -489,12 +490,13 @@ func (h *Handler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 	response := make([]searchUserResponse, 0, len(users))
 	for _, user := range users {
 		response = append(response, searchUserResponse{
-			UserID:     user.ID,
-			LastName:   user.LastName,
-			FirstName:  user.FirstName,
-			MiddleName: user.MiddleName,
-			Email:      user.Email,
-			Roles:      user.Roles,
+			UserID:         user.ID,
+			LastName:       user.LastName,
+			FirstName:      user.FirstName,
+			MiddleName:     user.MiddleName,
+			Email:          user.Email,
+			Roles:          user.Roles,
+			AdminDormitory: user.AdminDormitory,
 		})
 	}
 

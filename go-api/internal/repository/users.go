@@ -200,17 +200,19 @@ func (repo *Repository) GetCurrentUser(
 }
 
 type SearchUserResult struct {
-	ID         int64
-	LastName   string
-	FirstName  string
-	MiddleName string
-	Email      string
-	Roles      []string
+	ID             int64
+	LastName       string
+	FirstName      string
+	MiddleName     string
+	Email          string
+	Roles          []string
+	AdminDormitory *Dormitory
 }
 
 func (repo *Repository) SearchUsers(
 	ctx context.Context,
 	query string,
+	includeAdminDormitory bool,
 ) ([]SearchUserResult, error) {
 	rows, err := repo.db.Query(ctx, `
 		SELECT
@@ -219,12 +221,13 @@ func (repo *Repository) SearchUsers(
 			u.first_name,
 			COALESCE(u.middle_name, ''),
 			u.email,
+			COALESCE(ad.id, 0),
+			COALESCE(ad.number, 0),
 			COALESCE((
 				SELECT array_agg(r.name::text ORDER BY r.name)
 				FROM user_roles ur
 				JOIN roles r ON r.id = ur.role_id
 				LEFT JOIN executor_profiles ep ON ep.user_id = ur.user_id
-				LEFT JOIN admin_profiles ap ON ap.user_id = ur.user_id
 				LEFT JOIN super_admin_profiles sap ON sap.user_id = ur.user_id
 				WHERE ur.user_id = u.id
 				  AND (
@@ -235,6 +238,8 @@ func (repo *Repository) SearchUsers(
 				  )
 			), ARRAY[]::text[])
 		FROM users u
+		LEFT JOIN admin_profiles ap ON ap.user_id = u.id AND ap.is_active
+		LEFT JOIN dormitories ad ON ad.id = ap.dormitory_id
 		WHERE u.is_active
 		  AND (
 			u.email ILIKE '%' || $1 || '%'
@@ -252,6 +257,7 @@ func (repo *Repository) SearchUsers(
 	users := make([]SearchUserResult, 0)
 	for rows.Next() {
 		var user SearchUserResult
+		var adminDormitory Dormitory
 
 		if err := rows.Scan(
 			&user.ID,
@@ -259,9 +265,14 @@ func (repo *Repository) SearchUsers(
 			&user.FirstName,
 			&user.MiddleName,
 			&user.Email,
+			&adminDormitory.ID,
+			&adminDormitory.Number,
 			&user.Roles,
 		); err != nil {
 			return nil, fmt.Errorf("прочитать найденного пользователя: %w", err)
+		}
+		if includeAdminDormitory && slices.Contains(user.Roles, "admin") {
+			user.AdminDormitory = &adminDormitory
 		}
 
 		users = append(users, user)

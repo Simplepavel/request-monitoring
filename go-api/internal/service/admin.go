@@ -243,7 +243,7 @@ func (service *AdminService) SearchUsers(
 		}
 	}
 
-	users, err := service.repo.SearchUsers(ctx, query)
+	users, err := service.repo.SearchUsers(ctx, query, isSuperAdmin)
 	if err != nil {
 		return nil, fmt.Errorf("найти пользователей: %w", err)
 	}
