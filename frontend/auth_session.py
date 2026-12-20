@@ -5,7 +5,7 @@ from time import monotonic
 from flask import abort, current_app, flash, g, redirect, request, session, url_for
 
 import api_client
-from catalogs import positive_id
+from catalogs import POSITION_LABELS, positive_id
 
 TOKEN_TTL = 30 * 60
 _lock = Lock()
@@ -82,6 +82,18 @@ def _role_dormitory(user, role):
     return dormitory
 
 
+def _executor_position_label(user):
+    position = user.get("executor_position")
+    if "executor" not in user["roles"] or position is None:
+        return None
+    if not isinstance(position, dict) or not positive_id(position.get("id")):
+        abort(503)
+    name = position.get("name")
+    if not isinstance(name, str) or not name.strip():
+        abort(503)
+    return POSITION_LABELS.get(name, name)
+
+
 def check_session():
     if request.method == "POST":
         origin = request.headers.get("Origin")
@@ -138,5 +150,6 @@ def check_session():
         abort(403)
     g.admin_dormitory = _role_dormitory(user, "admin")
     g.executor_dormitory = _role_dormitory(user, "executor")
+    g.executor_position_label = _executor_position_label(user)
     g.user = user
     g.access_token = token

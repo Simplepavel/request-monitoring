@@ -2,10 +2,7 @@
 
 {% block title %}Принятые заявки{{ dormitory_suffix }}{% endblock %}
 
-{% block page_content %}
-            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
-            <p class="executor-intro">Заявки, которые вы приняли в работу. Здесь можно следить за их текущим статусом.</p>
-
+{% block ticket_list %}
             <nav class="ticket-filters" aria-label="Фильтры принятых заявок">
                 {% for value, label in ticket_filters.items() %}
                 <a

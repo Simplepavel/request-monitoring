@@ -119,6 +119,7 @@ type CurrentUser struct {
 	AccountActive     bool       `json:"account_active"`
 	AdminDormitory    *Dormitory `json:"admin_dormitory,omitempty"`
 	ExecutorDormitory *Dormitory `json:"executor_dormitory,omitempty"`
+	ExecutorPosition  *Position  `json:"executor_position,omitempty"`
 }
 
 func (repo *Repository) GetCurrentUser(
@@ -127,6 +128,7 @@ func (repo *Repository) GetCurrentUser(
 ) (CurrentUser, error) {
 	var user CurrentUser
 	var adminDormitory, executorDormitory Dormitory
+	var executorPosition Position
 
 	err := repo.db.QueryRow(ctx, `
 		SELECT
@@ -141,6 +143,8 @@ func (repo *Repository) GetCurrentUser(
 			COALESCE(ad.number, 0),
 			COALESCE(ed.id, 0),
 			COALESCE(ed.number, 0),
+			COALESCE(p.id, 0),
+			COALESCE(p.name, ''),
 			COALESCE(
 				(
 					SELECT array_agg(r.name::text ORDER BY r.name)
@@ -162,6 +166,7 @@ func (repo *Repository) GetCurrentUser(
 		LEFT JOIN admin_profiles ap ON ap.user_id = u.id
 		LEFT JOIN dormitories ad ON ad.id = ap.dormitory_id AND ap.is_active
 		LEFT JOIN dormitories ed ON ed.id = ep.dormitory_id AND ep.is_active
+		LEFT JOIN positions p ON p.id = ep.position_id AND ep.is_active
 		LEFT JOIN super_admin_profiles sap ON sap.user_id = u.id
 		WHERE u.id = $1
 	`, userID).Scan(
@@ -176,6 +181,8 @@ func (repo *Repository) GetCurrentUser(
 		&adminDormitory.Number,
 		&executorDormitory.ID,
 		&executorDormitory.Number,
+		&executorPosition.ID,
+		&executorPosition.Name,
 		&user.Roles,
 	)
 	if err != nil {
@@ -186,6 +193,7 @@ func (repo *Repository) GetCurrentUser(
 	}
 	if slices.Contains(user.Roles, "executor") {
 		user.ExecutorDormitory = &executorDormitory
+		user.ExecutorPosition = &executorPosition
 	}
 
 	return user, nil

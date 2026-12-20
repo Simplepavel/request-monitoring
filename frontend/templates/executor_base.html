@@ -5,3 +5,12 @@
 {% block workspace_navigation %}
         {% include "_executor_navigation.html" %}
 {% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
+            {% if g.executor_position_label %}
+            <p class="executor-intro">Ваша специальность — <strong>{{ g.executor_position_label }}</strong></p>
+            {% endif %}
+
+            {% block ticket_list %}{% endblock %}
+{% endblock %}

@@ -2,10 +2,7 @@
 
 {% block title %}Доступные заявки{{ dormitory_suffix }}{% endblock %}
 
-{% block page_content %}
-            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
-            <p class="executor-intro">Здесь собраны заявки по вашей специальности.</p>
-
+{% block ticket_list %}
             {% if tickets %}
             {% with show_status=false %}
             {% include "_executor_ticket_list.html" %}
