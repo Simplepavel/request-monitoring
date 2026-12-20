@@ -43,6 +43,8 @@ TICKET_STATUS_LABELS = {
     "cancelled": "Отменена",
 }
 
+FINAL_TICKET_STATUSES = ("completed", "cancelled")
+
 TICKET_FILTERS = {
     "all": "Все",
     "active": "Активные",
@@ -79,6 +81,8 @@ def ticket_priority(ticket):
     state = ticket.get("priority_state")
     priority = ticket.get("priority")
     if state in ("pending", "processing", "unavailable"):
+        if ticket.get("is_final"):
+            return "unknown", "Не определен"
         return "pending", "Определяется"
     return TICKET_PRIORITIES.get(
         priority, ("unknown", "Не указан")
@@ -288,7 +292,7 @@ def _save_ticket_priority(ticket_id, priority):
     if response.status_code == 400:
         return "Сервер отклонил выбранный приоритет."
     if response.status_code == 409:
-        return "Заявку больше нельзя изменить. Обновите страницу."
+        abort(409)
     return "Не удалось сохранить приоритет. Попробуйте еще раз позже."
 
 
@@ -306,6 +310,8 @@ def admin_ticket_detail(ticket_id):
     selected_priority = ticket["priority"]
     priority_error = ""
     if request.method == "POST":
+        if ticket["is_final"]:
+            abort(409)
         action = request.form.get("action")
         if action == "priority":
             selected_priority = request.form.get("priority", type=int)
@@ -330,13 +336,17 @@ def admin_ticket_detail(ticket_id):
         else:
             action_error = "Неизвестное действие."
 
-    executors_response = api_client.get_admin_executors(g.access_token)
-    executors = _ticket_data(executors_response)
-    if not isinstance(executors, list):
-        abort(502)
-    eligible_executors = [item for item in executors if item.get("is_active") is True
-                          and item.get("dormitory_number") == ticket["dormitory_number"]
-                          and item.get("position_name") == ticket["position_name"]]
+    eligible_executors = []
+    can_reassign = bool(ticket["assignee_name"]) and ticket["status"] in (
+        "in_progress", "awaiting_confirmation", "rejected_by_customer"
+    )
+    if can_reassign:
+        executors = _ticket_data(api_client.get_admin_executors(g.access_token))
+        if not isinstance(executors, list):
+            abort(502)
+        eligible_executors = [item for item in executors if item.get("is_active") is True
+                              and item.get("dormitory_number") == ticket["dormitory_number"]
+                              and item.get("position_name") == ticket["position_name"]]
     history = _ticket_history(ticket_id)
     return render_template(
         "admin_ticket_detail.html", ticket=ticket,
@@ -354,6 +364,7 @@ def admin_ticket_detail(ticket_id):
         priorities=TICKET_PRIORITIES,
         selected_priority=selected_priority,
         priority_error=priority_error,
+        can_reassign=can_reassign,
         eligible_executors=eligible_executors,
     )
 
@@ -396,6 +407,7 @@ def _prepare_ticket(ticket):
         abort(502)
     if not all(isinstance(ticket.get(key), str) for key in ("title", "status")):
         abort(502)
+    ticket["is_final"] = ticket["status"] in FINAL_TICKET_STATUSES
     ticket.setdefault("priority", 3)
     ticket.setdefault("priority_state", "classified")
     if not isinstance(ticket["priority_state"], str):
@@ -416,8 +428,7 @@ def my_tickets():
 
     has_tickets = bool(tickets)
     if selected_filter == "active":
-        tickets = [ticket for ticket in tickets if ticket["status"]
-                   not in ("completed", "cancelled")]
+        tickets = [ticket for ticket in tickets if not ticket["is_final"]]
     elif selected_filter == "completed":
         tickets = [
             ticket for ticket in tickets if ticket["status"] == "completed"]
