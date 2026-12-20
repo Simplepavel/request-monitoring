@@ -1,10 +1,10 @@
 {% extends "executor_base.html" %}
 
-{% block title %}Доступные заявки{% endblock %}
+{% block title %}Доступные заявки{{ dormitory_suffix }}{% endblock %}
 
 {% block page_content %}
-            <h1 class="workspace-title" id="page-title">Доступные заявки</h1>
-            <p class="executor-intro">Здесь собраны заявки вашего общежития по вашей специальности.</p>
+            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
+            <p class="executor-intro">Здесь собраны заявки по вашей специальности.</p>
 
             {% if tickets %}
             {% with show_status=false %}

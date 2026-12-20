@@ -35,7 +35,8 @@
                 <h2 id="roles-title">Роли в системе</h2>
                 <ul class="profile-role-list">
                     {% for role in user.roles %}
-                    <li>{{ role_labels.get(role, 'Неизвестная роль') }}{% if role == 'admin' and g.admin_dormitory %} общежития №{{ g.admin_dormitory.number }}{% endif %}</li>
+                    {% set dormitory = g.get(role ~ '_dormitory') %}
+                    <li>{{ role_labels.get(role, 'Неизвестная роль') }}{% if dormitory %} общежития №{{ dormitory.number }}{% endif %}</li>
                     {% else %}
                     <li>Роли не назначены</li>
                     {% endfor %}

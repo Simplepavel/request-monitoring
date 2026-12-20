@@ -69,6 +69,19 @@ def _required_role():
     return None
 
 
+def _role_dormitory(user, role):
+    if role not in user["roles"]:
+        return None
+    dormitory = user.get(f"{role}_dormitory")
+    if dormitory is not None and (
+        not isinstance(dormitory, dict)
+        or not positive_id(dormitory.get("id"))
+        or not positive_id(dormitory.get("number"))
+    ):
+        abort(503)
+    return dormitory
+
+
 def check_session():
     if request.method == "POST":
         origin = request.headers.get("Origin")
@@ -123,13 +136,7 @@ def check_session():
     role = _required_role()
     if role and role not in user["roles"]:
         abort(403)
-    dormitory = user.get("admin_dormitory") if "admin" in user["roles"] else None
-    if dormitory is not None and (
-        not isinstance(dormitory, dict)
-        or not positive_id(dormitory.get("id"))
-        or not positive_id(dormitory.get("number"))
-    ):
-        abort(503)
-    g.admin_dormitory = dormitory
+    g.admin_dormitory = _role_dormitory(user, "admin")
+    g.executor_dormitory = _role_dormitory(user, "executor")
     g.user = user
     g.access_token = token

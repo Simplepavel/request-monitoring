@@ -109,15 +109,16 @@ func (repo *Repository) GetUserCredentialsByEmail(
 }
 
 type CurrentUser struct {
-	ID             int64      `json:"user_id"`
-	LastName       string     `json:"last_name"`
-	FirstName      string     `json:"first_name"`
-	MiddleName     string     `json:"middle_name"`
-	Phone          string     `json:"phone"`
-	Email          string     `json:"email"`
-	Roles          []string   `json:"roles"`
-	AccountActive  bool       `json:"account_active"`
-	AdminDormitory *Dormitory `json:"admin_dormitory,omitempty"`
+	ID                int64      `json:"user_id"`
+	LastName          string     `json:"last_name"`
+	FirstName         string     `json:"first_name"`
+	MiddleName        string     `json:"middle_name"`
+	Phone             string     `json:"phone"`
+	Email             string     `json:"email"`
+	Roles             []string   `json:"roles"`
+	AccountActive     bool       `json:"account_active"`
+	AdminDormitory    *Dormitory `json:"admin_dormitory,omitempty"`
+	ExecutorDormitory *Dormitory `json:"executor_dormitory,omitempty"`
 }
 
 func (repo *Repository) GetCurrentUser(
@@ -125,7 +126,7 @@ func (repo *Repository) GetCurrentUser(
 	userID int64,
 ) (CurrentUser, error) {
 	var user CurrentUser
-	var dormitory Dormitory
+	var adminDormitory, executorDormitory Dormitory
 
 	err := repo.db.QueryRow(ctx, `
 		SELECT
@@ -136,8 +137,10 @@ func (repo *Repository) GetCurrentUser(
 			u.phone,
 			u.email,
 			u.is_active,
-			COALESCE(d.id, 0),
-			COALESCE(d.number, 0),
+			COALESCE(ad.id, 0),
+			COALESCE(ad.number, 0),
+			COALESCE(ed.id, 0),
+			COALESCE(ed.number, 0),
 			COALESCE(
 				(
 					SELECT array_agg(r.name::text ORDER BY r.name)
@@ -157,7 +160,8 @@ func (repo *Repository) GetCurrentUser(
 		FROM users u
 		LEFT JOIN executor_profiles ep ON ep.user_id = u.id
 		LEFT JOIN admin_profiles ap ON ap.user_id = u.id
-		LEFT JOIN dormitories d ON d.id = ap.dormitory_id AND ap.is_active
+		LEFT JOIN dormitories ad ON ad.id = ap.dormitory_id AND ap.is_active
+		LEFT JOIN dormitories ed ON ed.id = ep.dormitory_id AND ep.is_active
 		LEFT JOIN super_admin_profiles sap ON sap.user_id = u.id
 		WHERE u.id = $1
 	`, userID).Scan(
@@ -168,17 +172,22 @@ func (repo *Repository) GetCurrentUser(
 		&user.Phone,
 		&user.Email,
 		&user.AccountActive,
-		&dormitory.ID,
-		&dormitory.Number,
+		&adminDormitory.ID,
+		&adminDormitory.Number,
+		&executorDormitory.ID,
+		&executorDormitory.Number,
 		&user.Roles,
 	)
 	if err != nil {
 		return CurrentUser{}, fmt.Errorf("получить текущего пользователя: %w", err)
 	}
 	if slices.Contains(user.Roles, "admin") {
-		user.AdminDormitory = &dormitory
+		user.AdminDormitory = &adminDormitory
 	}
-	
+	if slices.Contains(user.Roles, "executor") {
+		user.ExecutorDormitory = &executorDormitory
+	}
+
 	return user, nil
 }
 
