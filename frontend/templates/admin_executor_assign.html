@@ -5,7 +5,7 @@
 {% block page_content %}
             <a class="admin-back-link" href="{{ url_for('admin_executors.index') }}">← Исполнители</a>
             <h1 class="workspace-title" id="page-title">Назначение исполнителя</h1>
-            <p class="executor-intro">Найдите пользователя по ФИО или почте. Если совпадений больше 20, уточните запрос.</p>
+            <p class="executor-intro"></p>
 
             <form class="admin-filters admin-user-search" action="{{ url_for('admin_executors.assign') }}" method="get" novalidate>
                 <div class="admin-filter-field">
