@@ -26,15 +26,20 @@ def _executors():
     return profiles
 
 
-def _render_index(profiles, action_error="", response_status=200):
+def _render_index(profiles, action_error="", response_status=200, *, positions=None):
     selected_filter = _selected_filter()
     has_executors = bool(profiles)
     if selected_filter != "all":
         profiles = [p for p in profiles if p["is_active"] == (selected_filter == "active")]
+    if any(p["account_active"] for p in profiles):
+        if positions is None:
+            positions = catalog_options(api_client.get_positions(), "name")
+        if not positions and not action_error:
+            action_error = "Не удалось загрузить специальности. Обновите страницу."
     return render_template(
         "admin_executors.html", executors=profiles, has_executors=has_executors,
         selected_filter=selected_filter, executor_filters=EXECUTOR_FILTERS,
-        position_labels=POSITION_LABELS,
+        position_labels=POSITION_LABELS, positions=positions or [],
         action_notice=" ".join(get_flashed_messages(category_filter=["admin-executors"])),
         action_error=action_error,
     ), response_status
@@ -132,6 +137,40 @@ def assign():
         can_assign=any(not item["already_executor"] for item in candidates),
         positions=positions, dormitories=dormitories,
     ), status
+
+
+@admin_executors.post("/<int:user_id>/position")
+def change_position(user_id):
+    profiles = _executors()
+    profile = next((p for p in profiles if p["user_id"] == user_id), None)
+    if not profile:
+        return _render_index(profiles, "Исполнитель не найден в вашем списке.", 404)
+    if not profile["account_active"]:
+        return _render_index(profiles, "Учетная запись исполнителя отключена.", 409)
+
+    positions = catalog_options(api_client.get_positions(), "name")
+    if not positions:
+        return _render_index(profiles, response_status=502, positions=positions)
+    position = next((p for p in positions if str(p["id"]) == request.form.get("position_id")), None)
+    if not position or position["id"] == profile["position_id"]:
+        return _render_index(profiles, "Выберите другую специальность.", 400, positions=positions)
+
+    response = api_client.assign_executor(
+        g.access_token, user_id, profile["dormitory_id"], position["id"]
+    )
+    check_api_access(response)
+    status = response.status_code if response is not None else 502
+    if status == 204:
+        flash(f"Специальность изменена на «{position['label']}».", "admin-executors")
+        return redirect(url_for("admin_executors.index", filter=_selected_filter()), code=303)
+    if status == 409:
+        message = "Не удалось изменить специальность. Проверьте, нет ли у исполнителя незавершенных заявок."
+    elif status == 400:
+        message = "Проверьте выбранную специальность."
+    else:
+        status = 502
+        message = "Не удалось подтвердить смену специальности. Обновите страницу и проверьте данные исполнителя."
+    return _render_index(profiles, message, status, positions=positions)
 
 
 @admin_executors.post("/<int:user_id>/<action>")

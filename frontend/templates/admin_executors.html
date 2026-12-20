@@ -4,6 +4,7 @@
 
 {% block scripts %}
     <script src="{{ url_for('static', filename='admin-executors.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='ticket-form.js') }}" defer></script>
 {% endblock %}
 
 {% block page_content %}
@@ -11,7 +12,7 @@
                 <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
                 <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_executors.assign') }}">Назначить исполнителя</a>
             </div>
-            <p class="executor-intro">Здесь можно назначить нового исполнителя, отключить или повторно включить существующего.</p>
+            <p class="executor-intro">Здесь можно назначить исполнителя, изменить его специальность, отключить или снова включить его.</p>
 
             <nav class="ticket-filters" aria-label="Фильтры исполнителей">
                 {% for value, label in executor_filters.items() %}
@@ -25,16 +26,25 @@
             <ul class="ticket-list">
                 {% for executor in executors %}
                 {% set full_name = (executor.last_name ~ ' ' ~ executor.first_name ~ ' ' ~ executor.middle_name) | trim %}
+                {% set position_label = position_labels.get(executor.position_name, executor.position_name) %}
                 <li>
                     <article class="ticket-card admin-executor-card" aria-labelledby="executor-{{ executor.user_id }}-name">
                         <div class="ticket-card-main">
                             <h2 class="ticket-card-title" id="executor-{{ executor.user_id }}-name">{{ full_name }}</h2>
-                            <p class="ticket-location">Общежитие №{{ executor.dormitory_number }} · {{ position_labels.get(executor.position_name, executor.position_name) }}</p>
+                            <p class="ticket-location">Общежитие №{{ executor.dormitory_number }} · {{ position_label }}</p>
                             <p class="admin-ticket-person">{{ executor.email }}</p>
                             <p class="admin-ticket-person">{{ executor.phone }}</p>
                         </div>
                         <div class="ticket-card-meta">
                             <span class="ticket-status">{{ 'Активен' if executor.is_active else 'Отключен' }}</span>
+                            {% if executor.account_active and positions | length > 1 %}
+                            <button class="workspace-button admin-executor-toggle" type="button" data-executor-position
+                                    data-action-url="{{ url_for('admin_executors.change_position', user_id=executor.user_id, filter=selected_filter) }}"
+                                    data-executor-name="{{ full_name }}" data-position-id="{{ executor.position_id }}"
+                                    data-assignment="Общежитие №{{ executor.dormitory_number }} · {{ position_label }}"
+                                    aria-label="Изменить специальность исполнителя {{ full_name }}"
+                                    aria-haspopup="dialog" aria-controls="executor-position-dialog">Изменить специальность</button>
+                            {% endif %}
                             {% if not executor.account_active %}
                             <p class="admin-executor-account-note">Учетная запись отключена</p>
                             {% elif executor.is_active %}
@@ -63,15 +73,38 @@
             </div>
             {% endif %}
 
+            {% if positions | length > 1 %}
+            <dialog class="admin-executor-dialog" id="executor-position-dialog" aria-labelledby="position-title" aria-describedby="position-description">
+                <h2 id="position-title">Изменить специальность</h2>
+                <p id="position-description"><strong data-dialog-name></strong><br><span data-current-assignment></span></p>
+                <p id="position-note">Специальность можно изменить, если у исполнителя нет незавершенных заявок.</p>
+                <form method="post" data-single-submit>
+                    <div class="admin-filter-field">
+                        <label for="executor-position">Новая специальность</label>
+                        <select id="executor-position" name="position_id" aria-describedby="position-note" required autofocus>
+                            <option value="" disabled selected>Выберите специальность</option>
+                            {% for position in positions %}
+                            <option value="{{ position.id }}">{{ position.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="admin-dialog-actions">
+                        <button class="workspace-button workspace-button--primary" type="submit" disabled>Сохранить</button>
+                        <button class="workspace-button admin-executor-toggle" type="button" data-dialog-cancel>Отмена</button>
+                    </div>
+                </form>
+            </dialog>
+            {% endif %}
+
             <dialog class="admin-executor-dialog" id="executor-deactivate-dialog" aria-labelledby="deactivate-title" aria-describedby="deactivate-description">
                 <h2 id="deactivate-title">Отключить исполнителя?</h2>
-                <p id="deactivate-description">Исполнитель <strong id="deactivate-executor-name"></strong> будет отключен.</p>
+                <p id="deactivate-description">Исполнитель <strong id="deactivate-executor-name" data-dialog-name></strong> будет отключен.</p>
                 <p>Заявки в работе и на доработке вернутся в очередь. Заявки, ожидающие подтверждения, сохранят свой статус.</p>
                 <form id="executor-deactivate-form" method="post">
                     <input type="hidden" id="deactivate-user-id" name="user_id" value="">
                     <div class="admin-dialog-actions">
                         <button class="workspace-button workspace-button--primary" type="submit">Отключить</button>
-                        <button class="workspace-button admin-executor-toggle" id="cancel-deactivate" type="button" autofocus>Отмена</button>
+                        <button class="workspace-button admin-executor-toggle" id="cancel-deactivate" type="button" data-dialog-cancel autofocus>Отмена</button>
                     </div>
                 </form>
             </dialog>

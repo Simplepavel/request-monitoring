@@ -209,6 +209,15 @@
     align-items: start;
 }
 
+.admin-executor-card .ticket-card-meta {
+    gap: 12px;
+}
+
+.admin-executor-card .admin-executor-toggle,
+.admin-executor-card form {
+    width: 100%;
+}
+
 .admin-executor-toggle {
     min-height: 40px;
     padding: 6px 16px;
@@ -407,9 +416,19 @@ html.admin-dialog-open {
     overflow-wrap: anywhere;
 }
 
+.admin-executor-dialog [data-current-assignment] {
+    color: #60666F;
+}
+
+.admin-dialog-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 @media (max-width: 600px) {
     .admin-executors-heading .workspace-button,
-    .admin-assignment-actions .workspace-button {
+    .admin-assignment-actions .workspace-button,
+    .admin-dialog-actions .workspace-button {
         width: 100%;
     }
 
