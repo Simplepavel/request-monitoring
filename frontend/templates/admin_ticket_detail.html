@@ -2,6 +2,7 @@
 
 {% block extra_styles %}
     {{ super() }}
+    <meta name="format-detection" content="telephone=no">
     <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
 {% endblock %}
 
@@ -11,10 +12,16 @@
 
 {% block ticket_back_label %}Заявки общежития{% endblock %}
 
-{% macro contact_email(email) %}
-    {% if email %}
-        {% set local_part, at, domain = email.rpartition('@') %}
-        <p class="admin-contact-email">{{ local_part }}{{ at }}<wbr>{{ domain }}</p>
+{% macro contact_details(email, phone) %}
+    {% if email or phone %}
+        <p class="admin-contact-email">
+            {% if email %}
+                {% set local_part, at, domain = email.rpartition('@') %}
+                {{ local_part }}{{ at }}<wbr>{{ domain }}
+            {% endif %}
+            {% if email and phone %}<br>{% endif %}
+            {% if phone %}{{ phone }}{% endif %}
+        </p>
     {% endif %}
 {% endmacro %}
 
@@ -23,12 +30,14 @@
                     <section class="ticket-detail-assignee" aria-labelledby="author-title">
                         <h2 id="author-title">Автор заявки</h2>
                         <p>{{ ticket.author_name }}</p>
-                        {{ contact_email(ticket.author_email) }}
+                        {{ contact_details(ticket.author_email, ticket.author_phone) }}
                     </section>
                     <section class="ticket-detail-assignee" aria-labelledby="assignee-title">
                         <h2 id="assignee-title">Исполнитель</h2>
                         <p>{{ ticket.assignee_name or 'Еще не назначен' }}</p>
-                        {{ contact_email(ticket.assignee_email) }}
+                        {% if ticket.assignee_name %}
+                        {{ contact_details(ticket.assignee_email, ticket.assignee_phone) }}
+                        {% endif %}
                     </section>
                 </aside>
 {% endblock %}
@@ -56,19 +65,6 @@
                     <p class="admin-field-error" id="priority-error" role="alert">{{ priority_error }}</p>
                     {% endif %}
                 </form>
-                {% if can_reassign %}
-                <form class="ticket-confirmation-actions" method="post" data-single-submit>
-                    <input type="hidden" name="action" value="assignee">
-                    <label for="admin-ticket-assignee">Переназначить исполнителя</label>
-                    <select id="admin-ticket-assignee" name="executor_id" required>
-                        <option value="">Выберите исполнителя</option>
-                        {% for executor in eligible_executors %}
-                        <option value="{{ executor.user_id }}">{{ executor.last_name }} {{ executor.first_name }}{% if executor.middle_name %} {{ executor.middle_name }}{% endif %}</option>
-                        {% endfor %}
-                    </select>
-                    <button class="workspace-button workspace-button--primary" type="submit"{% if not eligible_executors %} disabled{% endif %}>Переназначить</button>
-                </form>
-                {% endif %}
             </section>
             {% endif %}
 {% endblock %}

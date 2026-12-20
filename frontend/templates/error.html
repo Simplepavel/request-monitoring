@@ -22,6 +22,10 @@
             {% elif error_code == 409 %}
             <h1 class="workspace-title" id="page-title">Действие уже недоступно</h1>
             <p class="error-description">Возможно, статус изменился или заявку принял другой исполнитель. Вернитесь к списку и проверьте ее состояние.</p>
+            {% elif error_code == 502 and request.endpoint == 'super_admin.index' %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить список администраторов</h1>
+            {% elif error_code == 502 and request.endpoint == 'super_admin.history' %}
+            <h1 class="workspace-title" id="page-title">Не удалось загрузить историю назначений</h1>
             {% elif error_code == 502 and request.blueprint == 'super_admin' %}
             <h1 class="workspace-title" id="page-title">Не удалось загрузить пользователей или общежития</h1>
             <p class="error-description">Повторите поиск позже. Назначение не отправлено.</p>

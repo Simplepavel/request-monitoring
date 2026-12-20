@@ -5,7 +5,7 @@
 {% block page_content %}
             <a class="admin-back-link" href="{{ url_for('admin_executors.index') }}">← Исполнители</a>
             <h1 class="workspace-title" id="page-title">Назначение исполнителя</h1>
-            <p class="executor-intro">Найдите пользователя по ФИО или почте. Если совпадений больше 20, уточните запрос.</p>
+            <p class="executor-intro">Общежитие №{{ g.admin_dormitory.number }}</p>
 
             <form class="admin-filters admin-user-search" action="{{ url_for('admin_executors.assign') }}" method="get" novalidate>
                 <div class="admin-filter-field">
@@ -23,30 +23,21 @@
                     <legend>Выберите пользователя</legend>
                     {% for user in candidates %}
                     <label class="admin-user-option" for="candidate-{{ user.user_id }}">
-                        <input id="candidate-{{ user.user_id }}" type="radio" name="user_id" value="{{ user.user_id }}"{% if selected_user == user.user_id | string %} checked{% endif %}{% if user.already_executor %} disabled{% endif %} required>
+                        <input id="candidate-{{ user.user_id }}" type="radio" name="user_id" value="{{ user.user_id }}"{% if selected_user == user.user_id | string and not user.assignment_error %} checked{% endif %}{% if user.assignment_error %} disabled{% endif %} required>
                         <span>
                             <strong>{{ user.last_name }} {{ user.first_name }}{% if user.middle_name %} {{ user.middle_name }}{% endif %}</strong>
                             <span class="admin-user-email">{{ user.email }}</span>
-                            {% if user.already_executor %}<span class="admin-user-email">Уже назначен исполнителем</span>{% endif %}
+                            {% if user.assignment_error %}
+                            <span class="admin-user-email">{{ user.assignment_error }}</span>
+                            {% elif user.inactive_here %}
+                            <span class="admin-user-email">Исполнитель отключен. При назначении он снова станет активным.</span>
+                            {% endif %}
                         </span>
                     </label>
                     {% endfor %}
                 </fieldset>
                 {% if errors.get('user_id') %}<p class="admin-field-error" id="user-error" role="alert">{{ errors.user_id }}</p>{% endif %}
-                {% if dormitories | length == 1 %}
-                <p>Общежитие №{{ dormitories[0].number }}</p>
-                <input type="hidden" name="dormitory_id" value="{{ dormitories[0].id }}">
-                {% else %}
-                <div class="admin-filter-field admin-assignment-position">
-                    <label for="assignment-dormitory">Общежитие</label>
-                    <select id="assignment-dormitory" name="dormitory_id"{% if errors.get('dormitory_id') %} aria-invalid="true" aria-describedby="dormitory-error"{% endif %} required>
-                        <option value="">Выберите свое общежитие</option>
-                        {% for dormitory in dormitories %}
-                        <option value="{{ dormitory.id }}"{% if selected_dormitory == dormitory.id | string %} selected{% endif %}>Общежитие №{{ dormitory.number }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                {% endif %}
+                <input type="hidden" name="dormitory_id" value="{{ g.admin_dormitory.id }}">
                 {% if errors.get('dormitory_id') %}<p class="admin-field-error" id="dormitory-error" role="alert">{{ errors.dormitory_id }}</p>{% endif %}
                 <div class="admin-filter-field admin-assignment-position">
                     <label for="assignment-position">Специальность</label>

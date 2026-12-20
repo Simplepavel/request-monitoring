@@ -251,11 +251,14 @@ def _admin_ticket_list():
     for ticket in tickets:
         _prepare_ticket(ticket)
         _check_ticket_fields(ticket)
-        contacts = ("author_name", "author_email",
-                    "assignee_name", "assignee_email")
+        for field in ("author_phone", "assignee_phone"):
+            if ticket.get(field) is None:
+                ticket[field] = ""
+        contacts = ("author_name", "author_email", "author_phone",
+                    "assignee_name", "assignee_email", "assignee_phone")
         if not all(isinstance(ticket.get(key), str) for key in contacts):
             abort(502)
-    return tickets
+    return [ticket for ticket in tickets if ticket["dormitory_number"] == g.admin_dormitory["number"]]
 
 
 @app.get("/admin/tickets")
@@ -306,47 +309,20 @@ def admin_ticket_detail(ticket_id):
         abort(404)
     position = ticket["position_name"]
     selected_status, selected_position = _admin_filter_values({position})
-    action_error = ""
     selected_priority = ticket["priority"]
     priority_error = ""
     if request.method == "POST":
         if ticket["is_final"]:
             abort(409)
-        action = request.form.get("action")
-        if action == "priority":
-            selected_priority = request.form.get("priority", type=int)
-            priority_error = _save_ticket_priority(ticket_id, selected_priority)
-            if not priority_error:
-                flash("Приоритет заявки обновлен.",
-                      f"admin-ticket-{ticket_id}")
-                return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
-        elif action == "assignee":
-            try:
-                executor_id = int(request.form.get("executor_id", ""))
-            except ValueError:
-                executor_id = 0
-            response = api_client.reassign_ticket(
-                g.access_token, ticket_id, executor_id)
-            check_api_access(response)
-            if response is not None and response.status_code == 204:
-                flash("Исполнитель заявки изменен.",
-                      f"admin-ticket-{ticket_id}")
-                return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
-            action_error = "Не удалось переназначить заявку. Проверьте активного исполнителя той же специальности и общежития."
-        else:
-            action_error = "Неизвестное действие."
+        if request.form.get("action") != "priority":
+            abort(400)
+        selected_priority = request.form.get("priority", type=int)
+        priority_error = _save_ticket_priority(ticket_id, selected_priority)
+        if not priority_error:
+            flash("Приоритет заявки обновлен.", f"admin-ticket-{ticket_id}")
+            return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id,
+                                    status=selected_status, position=selected_position), code=303)
 
-    eligible_executors = []
-    can_reassign = bool(ticket["assignee_name"]) and ticket["status"] in (
-        "in_progress", "awaiting_confirmation", "rejected_by_customer"
-    )
-    if can_reassign:
-        executors = _ticket_data(api_client.get_admin_executors(g.access_token))
-        if not isinstance(executors, list):
-            abort(502)
-        eligible_executors = [item for item in executors if item.get("is_active") is True
-                              and item.get("dormitory_number") == ticket["dormitory_number"]
-                              and item.get("position_name") == ticket["position_name"]]
     history = _ticket_history(ticket_id)
     return render_template(
         "admin_ticket_detail.html", ticket=ticket,
@@ -360,12 +336,9 @@ def admin_ticket_detail(ticket_id):
         history_actor_names={},
         action_notice=" ".join(get_flashed_messages(
             category_filter=[f"admin-ticket-{ticket_id}"])),
-        action_error=action_error,
         priorities=TICKET_PRIORITIES,
         selected_priority=selected_priority,
         priority_error=priority_error,
-        can_reassign=can_reassign,
-        eligible_executors=eligible_executors,
     )
 
 
@@ -390,6 +363,7 @@ def _ticket_data(response):
     return _read_json(response)
 
 
+@app.template_filter("local_time")
 def _local_time(value):
     try:
         date = datetime.fromisoformat(value)

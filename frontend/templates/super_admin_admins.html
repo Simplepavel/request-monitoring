@@ -1,0 +1,45 @@
+{% extends "super_admin_base.html" %}
+
+{% block title %}Действующие администраторы{% endblock %}
+
+{% block extra_styles %}
+    {{ super() }}
+    <meta name="format-detection" content="telephone=no">
+{% endblock %}
+
+{% block page_content %}
+            <div class="admin-executors-heading">
+                <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('super_admin.assign_admin') }}">Назначить администратора</a>
+            </div>
+
+            {% include "_admin_dormitory_filter.html" %}
+
+            {% if admins %}
+            <ul class="ticket-list">
+                {% for admin in admins %}
+                <li>
+                    <article class="ticket-card" aria-labelledby="admin-{{ admin.user_id }}-name">
+                        <div class="ticket-card-main">
+                            <h2 class="ticket-card-title" id="admin-{{ admin.user_id }}-name">{{ admin.last_name }} {{ admin.first_name }}{% if admin.middle_name %} {{ admin.middle_name }}{% endif %}</h2>
+                            <p class="admin-ticket-person">{{ admin.email }}</p>
+                            {% if admin.phone %}<p class="admin-ticket-person">{{ admin.phone }}</p>{% endif %}
+                        </div>
+                        <div class="ticket-card-meta">
+                            <span class="ticket-status">Общежитие №{{ admin.dormitory_number }}</span>
+                        </div>
+                    </article>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="ticket-empty">
+                {% if selected_dormitory %}
+                <h2>В общежитии №{{ selected_dormitory.number }} пока нет администраторов</h2>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('super_admin.index') }}">Все администраторы</a>
+                {% else %}
+                <h2>Действующих администраторов пока нет</h2>
+                {% endif %}
+            </div>
+            {% endif %}
+{% endblock %}

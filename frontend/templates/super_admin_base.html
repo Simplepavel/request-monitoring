@@ -2,7 +2,9 @@
 
 {% block workspace_navigation %}
         <nav class="workspace-nav" aria-label="Навигация суперадминистратора">
-            <a class="workspace-nav-link workspace-nav-link--current" href="{{ url_for('super_admin.assign_admin') }}" aria-current="page">Назначение администратора</a>
+            {% set history_page = request.endpoint == 'super_admin.history' %}
+            <a class="workspace-nav-link{% if not history_page %} workspace-nav-link--current{% endif %}" href="{{ url_for('super_admin.index') }}"{% if not history_page %} aria-current="{{ 'page' if request.endpoint == 'super_admin.index' else 'location' }}"{% endif %}>Администраторы</a>
+            <a class="workspace-nav-link{% if history_page %} workspace-nav-link--current{% endif %}" href="{{ url_for('super_admin.history') }}"{% if history_page %} aria-current="page"{% endif %}>История назначений</a>
             <a class="workspace-nav-link" href="{{ url_for('profile') }}">Профиль</a>
         </nav>
 {% endblock %}

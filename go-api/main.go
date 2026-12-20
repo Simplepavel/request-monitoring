@@ -85,6 +85,14 @@ func main() {
 		middleware.RequireAuth(authService, http.HandlerFunc(h.AssignExecutor)),
 	)
 	mux.Handle(
+		"GET /admin/admins",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.ListAdmins)),
+	)
+	mux.Handle(
+		"GET /admin/admins/history",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.AdminHistory)),
+	)
+	mux.Handle(
 		"POST /admin/admins",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.AssignAdmin)),
 	)
@@ -168,10 +176,6 @@ func main() {
 	mux.Handle(
 		"PATCH /admin/tickets/{id}/priority",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.SetTicketPriority)),
-	)
-	mux.Handle(
-		"PATCH /admin/tickets/{id}/assignee",
-		middleware.RequireAuth(authService, http.HandlerFunc(h.ReassignTicket)),
 	)
 
 	mux.Handle(

@@ -149,6 +149,8 @@ def check_session():
     if role and role not in user["roles"]:
         abort(403)
     g.admin_dormitory = _role_dormitory(user, "admin")
+    if role == "admin" and g.admin_dormitory is None:
+        abort(403)
     g.executor_dormitory = _role_dormitory(user, "executor")
     g.executor_position_label = _executor_position_label(user)
     g.user = user

@@ -323,6 +323,21 @@ func (repo *Repository) GetAvailableTickets(
 	return tickets, nil
 }
 
+// Сначала блокируем профиль, затем заявку, как при отключении исполнителя.
+// Назначение в другое общежитие или смена специальности дождутся конца транзакции.
+func lockActiveExecutor(ctx context.Context, tx pgx.Tx, executorID int64) error {
+	tag, err := tx.Exec(ctx, `
+		SELECT 1 FROM executor_profiles WHERE user_id = $1 AND is_active FOR SHARE
+	`, executorID)
+	if err != nil {
+		return fmt.Errorf("заблокировать профиль исполнителя: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrTicketUnavailable
+	}
+	return nil
+}
+
 func (repo *Repository) AcceptTicket(
 	ctx context.Context,
 	ticketID int64,
@@ -333,6 +348,9 @@ func (repo *Repository) AcceptTicket(
 		return fmt.Errorf("начать транзакцию принятия заявки: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockActiveExecutor(ctx, tx, executorID); err != nil {
+		return err
+	}
 
 	var fromStatusID int64
 	var toStatusID int64
@@ -1339,26 +1357,14 @@ func (repo *Repository) GetTicketHistory(
 			ON from_status.id = history.from_status_id
 		JOIN ticket_statuses to_status
 			ON to_status.id = history.to_status_id
-		WHERE history.ticket_id = $1
+		WHERE history.ticket_id = $2
 		  AND (
-			  ticket.author_id = $2
-			  OR ticket.assignee_id = $2
-			  OR EXISTS (
-				  SELECT 1 FROM admin_profiles ap
-				  JOIN user_roles ur ON ur.user_id = ap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE ap.user_id = $2 AND ap.dormitory_id = ticket.dormitory_id
-				    AND ap.is_active AND role.name = 'admin'
-			  )
-			  OR EXISTS (
-				  SELECT 1 FROM super_admin_profiles sap
-				  JOIN user_roles ur ON ur.user_id = sap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE sap.user_id = $2 AND sap.is_active AND role.name = 'super_admin'
-			  )
+			  ticket.author_id = $1
+			  OR ticket.assignee_id = $1
+			  OR ticket.dormitory_id = (`+activeAdminDormitorySQL+`)
 		  )
 		ORDER BY history.changed_at
-	`, ticketID, userID)
+	`, userID, ticketID)
 	if err != nil {
 		return nil, fmt.Errorf("получить историю заявки: %w", err)
 	}
@@ -1471,8 +1477,10 @@ type AdminTicket struct {
 	PriorityState       string
 	AuthorName          string
 	AuthorEmail         string
+	AuthorPhone         string
 	AssigneeName        string
 	AssigneeEmail       string
+	AssigneePhone       string
 	CreatedAt           time.Time
 }
 
@@ -1482,21 +1490,7 @@ func (repo *Repository) CanManageTicket(ctx context.Context, managerID, ticketID
 		SELECT EXISTS (
 			SELECT 1 FROM tickets ticket
 			WHERE ticket.id = $2
-			  AND (
-				  EXISTS (
-					  SELECT 1 FROM admin_profiles ap
-					  JOIN user_roles ur ON ur.user_id = ap.user_id
-					  JOIN roles role ON role.id = ur.role_id
-					  WHERE ap.user_id = $1 AND ap.dormitory_id = ticket.dormitory_id
-					    AND ap.is_active AND role.name = 'admin'
-				  )
-				  OR EXISTS (
-					  SELECT 1 FROM super_admin_profiles sap
-					  JOIN user_roles ur ON ur.user_id = sap.user_id
-					  JOIN roles role ON role.id = ur.role_id
-					  WHERE sap.user_id = $1 AND sap.is_active AND role.name = 'super_admin'
-				  )
-			  )
+			  AND ticket.dormitory_id = (`+activeAdminDormitorySQL+`)
 		)
 	`, managerID, ticketID).Scan(&allowed)
 	if err != nil {
@@ -1511,27 +1505,13 @@ func (repo *Repository) SetTicketPriority(ctx context.Context, managerID, ticket
 	}
 	tag, err := repo.db.Exec(ctx, `
 		UPDATE tickets
-		SET priority = $1,
+		SET priority = $3,
 		    priority_state = 'manual',
 		    priority_retry_at = NULL
 		WHERE id = $2
 		  AND status_id IN (SELECT id FROM ticket_statuses WHERE NOT is_final)
-		  AND (
-			  EXISTS (
-				  SELECT 1 FROM tickets ticket
-				  JOIN admin_profiles ap ON ap.dormitory_id = ticket.dormitory_id
-				  JOIN user_roles ur ON ur.user_id = ap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE ticket.id = $2 AND ap.user_id = $3 AND ap.is_active AND role.name = 'admin'
-			  )
-			  OR EXISTS (
-				  SELECT 1 FROM super_admin_profiles sap
-				  JOIN user_roles ur ON ur.user_id = sap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE sap.user_id = $3 AND sap.is_active AND role.name = 'super_admin'
-			  )
-		  )
-	`, priority, ticketID, managerID)
+		  AND dormitory_id = (`+activeAdminDormitorySQL+`)
+	`, managerID, ticketID, priority)
 	if err != nil {
 		return fmt.Errorf("установить приоритет заявки: %w", err)
 	}
@@ -1541,90 +1521,10 @@ func (repo *Repository) SetTicketPriority(ctx context.Context, managerID, ticket
 	return nil
 }
 
-func (repo *Repository) ReassignTicket(ctx context.Context, ticketID, executorID, changedBy int64) error {
-	tx, err := repo.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("начать переназначение исполнителя: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	var previousAssigneeID, authorID, dormitoryID, positionID int64
-	err = tx.QueryRow(ctx, `
-		SELECT ticket.assignee_id, ticket.author_id, ticket.dormitory_id, ticket.position_id
-		FROM tickets ticket
-		JOIN ticket_statuses status ON status.id = ticket.status_id
-		WHERE ticket.id = $1
-		  AND ticket.assignee_id IS NOT NULL
-		  AND status.name IN ('in_progress', 'awaiting_confirmation', 'rejected_by_customer')
-		  AND (
-			  EXISTS (
-				  SELECT 1 FROM admin_profiles ap
-				  JOIN user_roles ur ON ur.user_id = ap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE ap.user_id = $2 AND ap.dormitory_id = ticket.dormitory_id
-				    AND ap.is_active AND role.name = 'admin'
-			  )
-			  OR EXISTS (
-				  SELECT 1 FROM super_admin_profiles sap
-				  JOIN user_roles ur ON ur.user_id = sap.user_id
-				  JOIN roles role ON role.id = ur.role_id
-				  WHERE sap.user_id = $2 AND sap.is_active AND role.name = 'super_admin'
-			  )
-		  )
-		FOR UPDATE OF ticket
-	`, ticketID, changedBy).Scan(&previousAssigneeID, &authorID, &dormitoryID, &positionID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrTicketUnavailable
-	}
-	if err != nil {
-		return fmt.Errorf("прочитать заявку для переназначения: %w", err)
-	}
-	if executorID == authorID {
-		return ErrTicketUnavailable
-	}
-	var eligible bool
-	err = tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM executor_profiles profile
-			JOIN users account ON account.id = profile.user_id
-			JOIN user_roles ur ON ur.user_id = profile.user_id
-			JOIN roles role ON role.id = ur.role_id
-			WHERE profile.user_id = $1
-			  AND profile.dormitory_id = $2
-			  AND profile.position_id = $3
-			  AND profile.is_active AND account.is_active AND role.name = 'executor'
-		)
-	`, executorID, dormitoryID, positionID).Scan(&eligible)
-	if err != nil {
-		return fmt.Errorf("проверить нового исполнителя: %w", err)
-	}
-	if !eligible {
-		return ErrTicketUnavailable
-	}
-	if _, err := tx.Exec(ctx, `UPDATE tickets SET assignee_id = $1 WHERE id = $2`, executorID, ticketID); err != nil {
-		return fmt.Errorf("обновить исполнителя заявки: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO ticket_assignment_history (ticket_id, previous_assignee_id, new_assignee_id, changed_by, reason)
-		VALUES ($1, $2, $3, $4, 'Переназначено администратором')
-	`, ticketID, previousAssigneeID, executorID, changedBy); err != nil {
-		return fmt.Errorf("сохранить историю переназначения: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("сохранить переназначение заявки: %w", err)
-	}
-	return nil
-}
-
 func (repo *Repository) GetAdminTickets(
 	ctx context.Context,
-	dormitoryID *int64,
+	dormitoryID int64,
 ) ([]AdminTicket, error) {
-	var dormitoryFilter any
-	if dormitoryID != nil {
-		dormitoryFilter = *dormitoryID
-	}
-
 	rows, err := repo.db.Query(ctx, `
 		SELECT
 			t.id,
@@ -1640,11 +1540,13 @@ func (repo *Repository) GetAdminTickets(
 			t.priority_state,
 			CONCAT_WS(' ', author.last_name, author.first_name, author.middle_name),
 			author.email,
+			author.phone,
 			COALESCE(
 				CONCAT_WS(' ', executor.last_name, executor.first_name, executor.middle_name),
 				''
 			),
 			COALESCE(executor.email, ''),
+			COALESCE(executor.phone, ''),
 			t.created_at
 		FROM tickets t
 		JOIN users author ON author.id = t.author_id
@@ -1652,9 +1554,9 @@ func (repo *Repository) GetAdminTickets(
 		JOIN dormitories d ON d.id = t.dormitory_id
 		JOIN positions p ON p.id = t.position_id
 		JOIN ticket_statuses s ON s.id = t.status_id
-		WHERE $1::BIGINT IS NULL OR t.dormitory_id = $1
+		WHERE t.dormitory_id = $1
 		ORDER BY t.priority, t.created_at, t.id
-	`, dormitoryFilter)
+	`, dormitoryID)
 	if err != nil {
 		return nil, fmt.Errorf("получить административный список заявок: %w", err)
 	}
@@ -1678,8 +1580,10 @@ func (repo *Repository) GetAdminTickets(
 			&ticket.PriorityState,
 			&ticket.AuthorName,
 			&ticket.AuthorEmail,
+			&ticket.AuthorPhone,
 			&ticket.AssigneeName,
 			&ticket.AssigneeEmail,
+			&ticket.AssigneePhone,
 			&ticket.CreatedAt,
 		)
 		if err != nil {
@@ -1755,35 +1659,17 @@ func (repo *Repository) GetTicketDetails(
 		JOIN dormitories d ON d.id = t.dormitory_id
 		JOIN positions p ON p.id = t.position_id
 		JOIN ticket_statuses s ON s.id = t.status_id
-		WHERE t.id = $1
+		WHERE t.id = $2
 		  AND (
-			t.author_id = $2
-			OR t.assignee_id = $2
-			OR EXISTS (
-				SELECT 1
-				FROM admin_profiles ap
-				JOIN user_roles ur ON ur.user_id = ap.user_id
-				JOIN roles r ON r.id = ur.role_id
-				WHERE ap.user_id = $2
-				  AND ap.dormitory_id = t.dormitory_id
-				  AND ap.is_active
-				  AND r.name = 'admin'
-			)
-			OR EXISTS (
-				SELECT 1
-				FROM super_admin_profiles sap
-				JOIN user_roles ur ON ur.user_id = sap.user_id
-				JOIN roles r ON r.id = ur.role_id
-				WHERE sap.user_id = $2
-				  AND sap.is_active
-				  AND r.name = 'super_admin'
-			)
+			t.author_id = $1
+			OR t.assignee_id = $1
+			OR t.dormitory_id = (`+activeAdminDormitorySQL+`)
 			OR EXISTS (
 				SELECT 1
 				FROM executor_profiles ep
 				JOIN user_roles ur ON ur.user_id = ep.user_id
 				JOIN roles r ON r.id = ur.role_id
-				WHERE ep.user_id = $2
+				WHERE ep.user_id = $1
 				  AND ep.is_active
 				  AND ep.dormitory_id = t.dormitory_id
 				  AND ep.position_id = t.position_id
@@ -1792,7 +1678,7 @@ func (repo *Repository) GetTicketDetails(
 				  AND r.name = 'executor'
 			)
 		  )
-	`, ticketID, userID).Scan(
+	`, userID, ticketID).Scan(
 		&ticket.ID,
 		&ticket.DormitoryNumber,
 		&ticket.BlockNumber,
