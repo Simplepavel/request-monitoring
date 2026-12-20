@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_DB: tickets_test
+      POSTGRES_PASSWORD: test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "tickets_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  migrations:
+    image: migrate/migrate:v4.18.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../migrations:/migrations:ro
+    command: ["-path=/migrations", "-database=postgres://postgres:test@postgres:5432/tickets_test?sslmode=disable", "up"]
+
+  go-tests:
+    image: tickets-test-go
+    build:
+      context: ../go-api
+      target: build
+    command: ["go", "test", "-count=1", "-v", "./..."]
+
+  go-api:
+    image: tickets-test-api
+    build: ../go-api
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://postgres:test@postgres:5432/tickets_test?sslmode=disable
+      JWT_SECRET: test-only-secret-for-local-ticket-tests
+      # Классификатор недоступен. Создание заявки всё равно должно работать.
+      PRIORITY_SERVICE_URL: http://127.0.0.1:8091/classify
+
+  tests:
+    image: tickets-test-frontend
+    build: ../frontend
+    environment:
+      API_BASE_URL: http://go-api:8080
+      TEST_DATABASE: tickets_test
+    volumes:
+      - .:/app/tests:ro
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
