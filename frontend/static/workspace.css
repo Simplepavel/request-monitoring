@@ -59,36 +59,13 @@
 }
 
 .workspace-button:disabled,
-.workspace-nav-link:disabled,
-.workspace-notifications:disabled {
+.workspace-nav-link:disabled {
     cursor: not-allowed;
     opacity: 1;
 }
 
 .workspace-nav-link[href]:hover {
     text-decoration: underline;
-}
-
-.workspace-notifications {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-left: 12px;
-    margin-right: 0;
-    justify-self: start;
-    padding: 4px;
-    background: transparent;
-    border: 0;
-    border-radius: 50%;
-}
-
-.workspace-bell {
-    width: 32px;
-    height: 32px;
-    background-color: #8A3428;
-    mask: url("images/колокольчик.png") center / contain no-repeat;
 }
 
 .workspace-page {
@@ -368,7 +345,6 @@
 
 .workspace-button:focus-visible,
 .workspace-nav-link:focus-visible,
-.workspace-notifications:focus-visible,
 .ticket-filter:focus-visible {
     outline: 2px solid #8A3428;
     outline-offset: 4px;
@@ -383,15 +359,9 @@
     }
 
     .workspace-nav {
-        order: 1;
         flex-basis: 100%;
         justify-content: center;
         margin: 8px 0 0;
-    }
-
-    .workspace-notifications {
-        margin-left: auto;
-        margin-right: 0;
     }
 }
 
@@ -441,16 +411,6 @@
         padding-right: 12px;
         padding-left: 12px;
         font-size: 18px;
-    }
-
-    .workspace-notifications {
-        width: 36px;
-        height: 36px;
-    }
-
-    .workspace-bell {
-        width: 28px;
-        height: 28px;
     }
 
     .workspace-page {
