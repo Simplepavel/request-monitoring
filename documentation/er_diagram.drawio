@@ -1,0 +1,426 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="ER Diagram" id="request-monitoring-er">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="2820" pageHeight="2340" arrows="1" connect="1" guides="1" tooltips="1" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="users" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;users&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;last_name: &lt;font color=&quot;#51455D&quot;&gt;varchar(100)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;first_name: &lt;font color=&quot;#51455D&quot;&gt;varchar(100)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;middle_name: &lt;font color=&quot;#51455D&quot;&gt;varchar(100)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;phone: &lt;font color=&quot;#51455D&quot;&gt;varchar(16)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;email: &lt;font color=&quot;#51455D&quot;&gt;varchar(255)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(UQ)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;password_hash: &lt;font color=&quot;#51455D&quot;&gt;varchar(255)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;is_active: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;created_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;updated_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="350" y="810" width="400" height="287" as="geometry" />
+        </mxCell>
+        <mxCell id="tickets" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;tickets&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;author_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;assignee_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;dormitory_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;block_number: &lt;font color=&quot;#51455D&quot;&gt;int&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;room_letter: &lt;font color=&quot;#51455D&quot;&gt;char(1)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;location_description: &lt;font color=&quot;#51455D&quot;&gt;varchar(255)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;position_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;status_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;title: &lt;font color=&quot;#51455D&quot;&gt;varchar(255)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;description: &lt;font color=&quot;#51455D&quot;&gt;text&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;priority: &lt;font color=&quot;#51455D&quot;&gt;int&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;created_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;finished_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;priority_reason: &lt;font color=&quot;#51455D&quot;&gt;text&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;priority_state: &lt;font color=&quot;#51455D&quot;&gt;varchar(20)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;priority_attempts: &lt;font color=&quot;#51455D&quot;&gt;smallint&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;priority_retry_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;idempotency_key: &lt;font color=&quot;#51455D&quot;&gt;varchar(64)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;request_hash: &lt;font color=&quot;#51455D&quot;&gt;char(64)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1910" y="810" width="436" height="517" as="geometry" />
+        </mxCell>
+        <mxCell id="executor_profiles" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;executor_profiles&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;user_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK, FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;dormitory_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;position_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;is_active: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;deactivated_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="460" y="166" width="450" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="positions" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;positions&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;name: &lt;font color=&quot;#51455D&quot;&gt;varchar(100)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(UQ)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="2395" y="166" width="365" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="dormitories" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;dormitories&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;number: &lt;font color=&quot;#51455D&quot;&gt;int&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(UQ)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;created_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1900" y="276" width="393" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="admin_assignment_history" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;admin_assignment_history&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;admin_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_by: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;previous_dormitory_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;new_dormitory_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="420" width="460" height="195" as="geometry" />
+        </mxCell>
+        <mxCell id="admin_profiles" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;admin_profiles&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;user_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK, FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;dormitory_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;is_active: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;deactivated_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="673" width="460" height="149" as="geometry" />
+        </mxCell>
+        <mxCell id="super_admin_profiles" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;super_admin_profiles&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;user_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK, FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;is_active: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;deactivated_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="56" y="358" width="393" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="ticket_assignment_history" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;ticket_assignment_history&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;ticket_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;previous_assignee_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;new_assignee_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_by: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;reason: &lt;font color=&quot;#51455D&quot;&gt;text&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="1124" width="460" height="218" as="geometry" />
+        </mxCell>
+        <mxCell id="ticket_comments" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;ticket_comments&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;ticket_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;author_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;content: &lt;font color=&quot;#51455D&quot;&gt;text&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;created_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="1450" width="460" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="ticket_photos" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;ticket_photos&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;ticket_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;file_path: &lt;font color=&quot;#51455D&quot;&gt;varchar(500)&lt;/font&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;uploaded_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="2395" y="1090" width="365" height="149" as="geometry" />
+        </mxCell>
+        <mxCell id="user_roles" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;user_roles&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;user_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK, FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;role_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK, FK)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="56" y="1416" width="393" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="roles" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;roles&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;name: &lt;font color=&quot;#51455D&quot;&gt;varchar(50)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(UQ)&lt;/b&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="56" y="1788" width="393" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="ticket_status_history" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;ticket_status_history&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;ticket_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;from_status_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;to_status_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_by: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;comment: &lt;font color=&quot;#51455D&quot;&gt;text&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;changed_at: &lt;font color=&quot;#51455D&quot;&gt;timestamptz&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="1734" width="460" height="218" as="geometry" />
+        </mxCell>
+        <mxCell id="status_transitions" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;status_transitions&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;from_status_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;to_status_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;actor_role_id: &lt;font color=&quot;#51455D&quot;&gt;bigint&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(FK, NULL)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;comment_required: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1100" y="2080" width="460" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="ticket_statuses" vertex="1" parent="1" value="&lt;div style=&quot;font-size:21px;line-height:26px;font-weight:bold;border-bottom:1px solid #b398bd;padding-bottom:5px;margin-bottom:5px;&quot;&gt;ticket_statuses&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;id: &lt;font color=&quot;#51455D&quot;&gt;bigserial&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(PK)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;name: &lt;font color=&quot;#51455D&quot;&gt;varchar(100)&lt;/font&gt; &lt;b style=&quot;color:#6E427C;font-size:15px;&quot;&gt;(UQ)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:17px;line-height:23px;white-space:nowrap;&quot;&gt;is_final: &lt;font color=&quot;#51455D&quot;&gt;boolean&lt;/font&gt;&lt;/div&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=0;spacingTop=10;spacingLeft=14;spacingRight=14;overflow=hidden;fillColor=#E8DFF0;strokeColor=#9673A6;strokeWidth=2;fontColor=#322441;fontFamily=Arial;fontSize=17;">
+          <mxGeometry x="1995" y="1810" width="405" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_position_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Специальность&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1938" y="162" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_position_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.2558140;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="executor_profiles" target="rel_executor_profiles_position_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_position_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.4271845;entryPerimeter=0;" source="rel_executor_profiles_position_id" target="positions" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_dormitory_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Место работы&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1198" y="267" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_dormitory_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.8662791;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="executor_profiles" target="rel_executor_profiles_dormitory_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_dormitory_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.3095238;entryPerimeter=0;" source="rel_executor_profiles_dormitory_id" target="dormitories" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_user_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Исполнитель&lt;br/&gt;&lt;b&gt;0..1 : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="368" y="506" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_user_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.0888889;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="executor_profiles" target="rel_executor_profiles_user_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_executor_profiles_user_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.3750000;entryY=0.0000000;entryPerimeter=0;" source="rel_executor_profiles_user_id" target="users" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_super_admin_profiles_user_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Суперадмин&lt;br/&gt;&lt;b&gt;0..1 : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="110" y="622" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_super_admin_profiles_user_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.4732824;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="super_admin_profiles" target="rel_super_admin_profiles_user_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_super_admin_profiles_user_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.2090592;entryPerimeter=0;" source="rel_super_admin_profiles_user_id" target="users" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="242" y="870" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_admin_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Кого назначили&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="410" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_admin_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.7500000;exitY=0.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_admin_assignment_history_admin_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="650" y="458" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_admin_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.1948718;entryPerimeter=0;" source="rel_admin_assignment_history_admin_id" target="admin_assignment_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_changed_by" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Кто изменил&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="524" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_changed_by_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.8550000;exitY=0.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_admin_assignment_history_changed_by" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="692" y="572" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_changed_by_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.7794872;entryPerimeter=0;" source="rel_admin_assignment_history_changed_by" target="admin_assignment_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_previous_dormitory_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Общежитие до&lt;br/&gt;&lt;b&gt;N : 0..1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="410" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_previous_dormitory_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.1948718;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="admin_assignment_history" target="rel_admin_assignment_history_previous_dormitory_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_previous_dormitory_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.1068702;entryY=1.0000000;entryPerimeter=0;" source="rel_admin_assignment_history_previous_dormitory_id" target="dormitories" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1942" y="458" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_new_dormitory_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Общежитие после&lt;br/&gt;&lt;b&gt;N : 0..1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="524" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_new_dormitory_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.7794872;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="admin_assignment_history" target="rel_admin_assignment_history_new_dormitory_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_assignment_history_new_dormitory_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.2544529;entryY=1.0000000;entryPerimeter=0;" source="rel_admin_assignment_history_new_dormitory_id" target="dormitories" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2000" y="572" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_profiles_user_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Администратор&lt;br/&gt;&lt;b&gt;1 : 0..1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="700" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_profiles_user_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.9475000;exitY=0.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_admin_profiles_user_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="729" y="748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_admin_profiles_user_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5033557;entryPerimeter=0;" source="rel_admin_profiles_user_id" target="admin_profiles" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_profiles_dormitory_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Управляет&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="700" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_profiles_dormitory_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5033557;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="admin_profiles" target="rel_admin_profiles_dormitory_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_admin_profiles_dormitory_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.3944020;entryY=1.0000000;entryPerimeter=0;" source="rel_admin_profiles_dormitory_id" target="dormitories" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2055" y="748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tickets_dormitory_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Место ремонта&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="2088" y="552" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_dormitory_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.8142494;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="dormitories" target="rel_tickets_dormitory_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_dormitory_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.7110092;entryY=0.0000000;entryPerimeter=0;" source="rel_tickets_dormitory_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_position_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Специальность&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="2446" y="522" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_position_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5013699;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="positions" target="rel_tickets_position_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_position_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=1.0000000;entryY=0.0870406;entryPerimeter=0;" source="rel_tickets_position_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2578" y="855" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tickets_author_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Подает заявку&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1198" y="849" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_author_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.3031359;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_tickets_author_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_author_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.1682785;entryPerimeter=0;" source="rel_tickets_author_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_assignee_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Выполняет&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1198" y="972" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_assignee_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.7317073;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_tickets_assignee_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_assignee_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.4061896;entryPerimeter=0;" source="rel_tickets_assignee_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_previous_assignee_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Назначен ранее&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="1078" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_previous_assignee_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.9000000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_ticket_assignment_history_previous_assignee_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="710" y="1126" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_previous_assignee_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.0091743;entryPerimeter=0;" source="rel_ticket_assignment_history_previous_assignee_id" target="ticket_assignment_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_new_assignee_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Назначен теперь&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="1186" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_new_assignee_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.7675000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_ticket_assignment_history_new_assignee_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="657" y="1234" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_new_assignee_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5045872;entryPerimeter=0;" source="rel_ticket_assignment_history_new_assignee_id" target="ticket_assignment_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_changed_by" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Кто изменил&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="1292" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_changed_by_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.6375000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_ticket_assignment_history_changed_by" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="605" y="1340" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_changed_by_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.9908257;entryPerimeter=0;" source="rel_ticket_assignment_history_changed_by" target="ticket_assignment_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_ticket_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Назначения&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="1186" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_ticket_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5045872;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="ticket_assignment_history" target="rel_ticket_assignment_history_ticket_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_assignment_history_ticket_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.8201161;entryPerimeter=0;" source="rel_ticket_assignment_history_ticket_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_photos_ticket_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Вложения&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="2446" y="927" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_photos_ticket_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.1644101;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="tickets" target="rel_ticket_photos_ticket_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2578" y="895" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_photos_ticket_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.5013699;entryY=0.0000000;entryPerimeter=0;" source="rel_ticket_photos_ticket_id" target="ticket_photos" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_comments_author_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Автор текста&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="1487" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_comments_author_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5050000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_ticket_comments_author_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="552" y="1535" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_comments_author_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.4941860;entryPerimeter=0;" source="rel_ticket_comments_author_id" target="ticket_comments" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_comments_ticket_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Комментарии&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="1487" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_comments_ticket_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.4941860;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="ticket_comments" target="rel_ticket_comments_ticket_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_comments_ticket_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.1376147;entryY=1.0000000;entryPerimeter=0;" source="rel_ticket_comments_ticket_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1970" y="1535" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_changed_by" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Меняет статус&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="793" y="1722" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_changed_by_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.3750000;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="users" target="rel_ticket_status_history_changed_by" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="1770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_changed_by_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.1651376;entryPerimeter=0;" source="rel_ticket_status_history_changed_by" target="ticket_status_history" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_ticket_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;История&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="1702" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_ticket_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.0733945;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="ticket_status_history" target="rel_ticket_status_history_ticket_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_ticket_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.3165138;entryY=1.0000000;entryPerimeter=0;" source="rel_ticket_status_history_ticket_id" target="tickets" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2048" y="1750" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_from_status_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Статус до&lt;br/&gt;&lt;b&gt;N : 0..1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="1822" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_from_status_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.6238532;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="ticket_status_history" target="rel_ticket_status_history_from_status_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_from_status_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.4761905;entryPerimeter=0;" source="rel_ticket_status_history_from_status_id" target="ticket_statuses" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_to_status_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Статус после&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="1942" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_to_status_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.8260870;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="ticket_status_history" target="rel_ticket_status_history_to_status_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1480" y="1990" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_ticket_status_history_to_status_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.1975309;entryY=1.0000000;entryPerimeter=0;" source="rel_ticket_status_history_to_status_id" target="ticket_statuses" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2075" y="1990" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_tickets_status_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Текущий статус&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="2108" y="1502" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_status_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.7568807;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="tickets" target="rel_tickets_status_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_tickets_status_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.6049383;entryY=0.0000000;entryPerimeter=0;" source="rel_tickets_status_id" target="ticket_statuses" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_from_status_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Из статуса&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="2062" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_from_status_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.1744186;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="status_transitions" target="rel_status_transitions_from_status_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_from_status_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.4074074;entryY=1.0000000;entryPerimeter=0;" source="rel_status_transitions_from_status_id" target="ticket_statuses" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2160" y="2110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_status_transitions_to_status_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;В статус&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="1603" y="2182" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_to_status_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.8720930;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="status_transitions" target="rel_status_transitions_to_status_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_to_status_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.6419753;entryY=1.0000000;entryPerimeter=0;" source="rel_status_transitions_to_status_id" target="ticket_statuses" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2255" y="2230" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_user_roles_user_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Получает роль&lt;br/&gt;&lt;b&gt;1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="110" y="1182" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_roles_user_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.0000000;exitY=0.7665505;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="users" target="rel_user_roles_user_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="242" y="1030" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_user_roles_user_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.4732824;entryY=0.0000000;entryPerimeter=0;" source="rel_user_roles_user_id" target="user_roles" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_roles_role_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Роль&lt;br/&gt;&lt;b&gt;N : 1&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="110" y="1602" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_roles_role_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.4732824;exitY=1.0000000;exitPerimeter=0;entryX=0.5000000;entryY=0.0000000;entryPerimeter=0;" source="user_roles" target="rel_user_roles_role_id" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_roles_role_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.5000000;exitY=1.0000000;exitPerimeter=0;entryX=0.4732824;entryY=0.0000000;entryPerimeter=0;" source="rel_user_roles_role_id" target="roles" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_actor_role_id" vertex="1" parent="1" value="&lt;div style=&quot;line-height:20px;white-space:nowrap;&quot;&gt;Роль инициатора&lt;br/&gt;&lt;b&gt;0..1 : N&lt;/b&gt;&lt;/div&gt;" style="shape=rhombus;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1F492F;spacing=0;strokeWidth=2;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="553" y="2112" width="264" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_status_transitions_actor_role_id_a" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=0.4732824;exitY=1.0000000;exitPerimeter=0;entryX=0.0000000;entryY=0.5000000;entryPerimeter=0;" source="roles" target="rel_status_transitions_actor_role_id" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="242" y="2160" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_status_transitions_actor_role_id_b" parent="1" style="noEdgeStyle=1;rounded=0;html=1;startArrow=none;endArrow=none;strokeColor=#536575;strokeWidth=2;exitX=1.0000000;exitY=0.5000000;exitPerimeter=0;entryX=0.0000000;entryY=0.4651163;entryPerimeter=0;" source="rel_status_transitions_actor_role_id" target="status_transitions" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
