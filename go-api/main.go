@@ -89,6 +89,10 @@ func main() {
 		middleware.RequireAuth(authService, http.HandlerFunc(h.ListAdmins)),
 	)
 	mux.Handle(
+		"GET /admin/admins/history",
+		middleware.RequireAuth(authService, http.HandlerFunc(h.AdminHistory)),
+	)
+	mux.Handle(
 		"POST /admin/admins",
 		middleware.RequireAuth(authService, http.HandlerFunc(h.AssignAdmin)),
 	)

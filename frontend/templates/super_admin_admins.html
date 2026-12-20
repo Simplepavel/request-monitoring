@@ -13,19 +13,7 @@
                 <a class="workspace-button workspace-button--primary" href="{{ url_for('super_admin.assign_admin') }}">Назначить администратора</a>
             </div>
 
-            <form class="admin-filters" action="{{ url_for('super_admin.index') }}" method="get" aria-label="Фильтр администраторов">
-                <div class="admin-filter-field">
-                    <label for="admin-dormitory">Общежитие</label>
-                    <select id="admin-dormitory" name="dormitory_id">
-                        <option value=""{% if not selected_dormitory %} selected{% endif %}>Все общежития</option>
-                        {% for dormitory in dormitories %}
-                        <option value="{{ dormitory.id }}"{% if selected_dormitory and dormitory.id == selected_dormitory.id %} selected{% endif %}>Общежитие №{{ dormitory.number }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <button class="workspace-button workspace-button--primary" type="submit">Показать</button>
-                <a class="workspace-button admin-reset-link" href="{{ url_for('super_admin.index') }}">Сбросить</a>
-            </form>
+            {% include "_admin_dormitory_filter.html" %}
 
             {% if admins %}
             <ul class="ticket-list">

@@ -1,0 +1,51 @@
+{% extends "super_admin_base.html" %}
+
+{% block title %}История назначений{% endblock %}
+
+{% block page_content %}
+            <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
+            {% include "_admin_dormitory_filter.html" %}
+
+            {% if events %}
+            <ol class="ticket-list">
+                {% for event in events %}
+                {% set previous = event.previous_dormitory_number %}
+                {% set current = event.new_dormitory_number %}
+                {% set changed_at = event.changed_at | local_time %}
+                <li class="ticket-card admin-history-card">
+                    <div class="admin-history-heading">
+                        <h2 class="ticket-card-title">
+                            {% if not previous %}
+                            Назначение · Общежитие №{{ current }}
+                            {% elif not current %}
+                            Снятие роли · Общежитие №{{ previous }}
+                            {% else %}
+                            Смена общежития · №{{ previous }} → №{{ current }}
+                            {% endif %}
+                        </h2>
+                        <time class="ticket-created" datetime="{{ changed_at }}">{{ changed_at | ticket_datetime }} МСК</time>
+                    </div>
+                    <dl class="admin-history-people">
+                        <div>
+                            <dt>Администратор</dt>
+                            <dd>{{ event.admin_name }}<span class="admin-user-email">{{ event.admin_email }}</span></dd>
+                        </div>
+                        <div>
+                            <dt>Кто изменил</dt>
+                            <dd>{{ event.manager_name }}<span class="admin-user-email">{{ event.manager_email }}</span></dd>
+                        </div>
+                    </dl>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <div class="ticket-empty">
+                {% if selected_dormitory %}
+                <h2>По общежитию №{{ selected_dormitory.number }} пока нет записей</h2>
+                <a class="workspace-button workspace-button--primary" href="{{ url_for('super_admin.history') }}">Вся история</a>
+                {% else %}
+                <h2>История назначений пока пуста</h2>
+                {% endif %}
+            </div>
+            {% endif %}
+{% endblock %}

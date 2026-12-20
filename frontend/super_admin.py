@@ -15,14 +15,18 @@ def _dormitories():
     return dormitories
 
 
-@super_admin.get("/admins")
-def index():
+def _dormitory_filter():
     dormitories = _dormitories()
     selected_id = request.args.get("dormitory_id", "")
     selected = next((d for d in dormitories if str(d["id"]) == selected_id), None)
     if (selected_id and not selected) or len(request.args.getlist("dormitory_id")) > 1:
-        return redirect(url_for("super_admin.index"))
+        abort(redirect(url_for(request.endpoint)))
+    return dormitories, selected
 
+
+@super_admin.get("/admins")
+def index():
+    dormitories, selected = _dormitory_filter()
     dormitory_id = selected["id"] if selected else None
     admins = read_people(api_client.get_admins(g.access_token, dormitory_id))
     for admin in admins:
@@ -35,6 +39,36 @@ def index():
 
     return render_template(
         "super_admin_admins.html", admins=admins, dormitories=dormitories, selected_dormitory=selected,
+    )
+
+
+@super_admin.get("/admins/history")
+def history():
+    dormitories, selected = _dormitory_filter()
+    response = api_client.get_admin_history(g.access_token, selected["id"] if selected else None)
+    check_api_access(response)
+    if response is None or response.status_code != 200:
+        abort(502)
+    try:
+        events = response.json()
+    except ValueError:
+        abort(502)
+    if not isinstance(events, list):
+        abort(502)
+    for event in events:
+        if not isinstance(event, dict) or not all(
+            isinstance(event.get(field), str)
+            for field in ("admin_name", "admin_email", "manager_name", "manager_email", "changed_at")
+        ):
+            abort(502)
+        previous = event.get("previous_dormitory_number")
+        current = event.get("new_dormitory_number")
+        if previous == current or any(n is not None and not positive_id(n) for n in (previous, current)):
+            abort(502)
+        if selected and selected["number"] not in (previous, current):
+            abort(502)
+    return render_template(
+        "super_admin_history.html", events=events, dormitories=dormitories, selected_dormitory=selected,
     )
 
 

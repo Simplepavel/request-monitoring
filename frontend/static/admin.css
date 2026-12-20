@@ -371,6 +371,40 @@
     font-size: 18px;
 }
 
+.admin-history-card {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-history-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 20px;
+}
+
+.admin-history-heading .ticket-card-title {
+    margin: 0;
+}
+
+.admin-history-people {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 16px 24px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-history-people dt {
+    color: #60666F;
+    font-size: 18px;
+}
+
+.admin-history-people dd {
+    margin: 4px 0 0;
+    font-size: 22px;
+}
+
 .admin-assignment-position {
     width: 360px;
     margin-top: 28px;

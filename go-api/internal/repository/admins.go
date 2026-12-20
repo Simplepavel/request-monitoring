@@ -8,49 +8,36 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrExecutorAssignmentConflict = errors.New("executor cannot be assigned with current profile or tickets")
+var ErrExecutorInAnotherDormitory = errors.New("executor is active in another dormitory")
+var ErrExecutorOpenTickets = errors.New("executor has unfinished tickets")
+var ErrExecutorProfileChanged = errors.New("executor profile no longer belongs to this dormitory")
 var ErrAdminUnavailable = errors.New("admin profile is unavailable")
+
+// $1 — ID пользователя. Права на заявки и исполнителей дает только
+// действующее назначение администратором конкретного общежития.
+const activeAdminDormitorySQL = `
+	SELECT ap.dormitory_id
+	FROM admin_profiles ap
+	JOIN users u ON u.id = ap.user_id AND u.is_active
+	JOIN user_roles ur ON ur.user_id = ap.user_id
+	JOIN roles r ON r.id = ur.role_id AND r.name = 'admin'
+	WHERE ap.user_id = $1 AND ap.is_active
+`
 
 func (repo *Repository) CanManageDormitory(
 	ctx context.Context,
 	managerID int64,
 	dormitoryID int64,
 ) (bool, error) {
-	var canManage bool
-
-	err := repo.db.QueryRow(ctx, `
-		SELECT
-			EXISTS (
-				SELECT 1
-				FROM user_roles ur
-				JOIN roles r ON r.id = ur.role_id
-				JOIN super_admin_profiles sap ON sap.user_id = ur.user_id
-				WHERE ur.user_id = $1
-				  AND r.name = 'super_admin'
-				  AND sap.is_active
-			)
-			OR EXISTS (
-				SELECT 1
-				FROM user_roles ur
-				JOIN roles r ON r.id = ur.role_id
-				JOIN admin_profiles ap ON ap.user_id = ur.user_id
-				WHERE ur.user_id = $1
-				  AND r.name = 'admin'
-				  AND ap.is_active
-				  AND ap.dormitory_id = $2
-			)
-	`, managerID, dormitoryID).Scan(&canManage)
-	if err != nil {
-		return false, fmt.Errorf("проверить права администратора: %w", err)
-	}
-
-	return canManage, nil
+	assignedID, active, err := repo.GetActiveAdminDormitoryID(ctx, managerID)
+	return active && assignedID == dormitoryID, err
 }
 
 type ExecutorAssignment struct {
-	UserID      int64
-	DormitoryID int64
-	PositionID  int64
+	UserID       int64
+	DormitoryID  int64
+	PositionID   int64
+	PositionOnly bool
 }
 
 func (repo *Repository) AssignExecutor(
@@ -78,35 +65,51 @@ func (repo *Repository) AssignExecutor(
 	}
 
 	var existingDormitoryID, existingPositionID int64
+	var active bool
 	err = tx.QueryRow(ctx, `
-		SELECT dormitory_id, position_id
+		SELECT dormitory_id, position_id, is_active
 		FROM executor_profiles
 		WHERE user_id = $1
 		FOR UPDATE
-	`, assignment.UserID).Scan(&existingDormitoryID, &existingPositionID)
+	`, assignment.UserID).Scan(&existingDormitoryID, &existingPositionID, &active)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("прочитать профиль исполнителя: %w", err)
 	}
+	if assignment.PositionOnly && (err != nil || existingDormitoryID != assignment.DormitoryID) {
+		return ErrExecutorProfileChanged
+	}
 	if err == nil {
-		if existingDormitoryID != assignment.DormitoryID {
-			return ErrExecutorAssignmentConflict
+		moving := existingDormitoryID != assignment.DormitoryID
+		if moving && active {
+			return ErrExecutorInAnotherDormitory
 		}
-		if existingPositionID != assignment.PositionID {
+		if moving || existingPositionID != assignment.PositionID {
 			var hasOpenTickets bool
 			if err := tx.QueryRow(ctx, `
 				SELECT EXISTS (
 					SELECT 1 FROM tickets ticket
 					JOIN ticket_statuses status ON status.id = ticket.status_id
 					WHERE ticket.assignee_id = $1
-					  AND status.name NOT IN ('completed', 'cancelled')
+					  AND NOT status.is_final
 				)
 			`, assignment.UserID).Scan(&hasOpenTickets); err != nil {
-				return fmt.Errorf("проверить незавершённые заявки исполнителя: %w", err)
+				return fmt.Errorf("проверить незавершенные заявки исполнителя: %w", err)
 			}
 			if hasOpenTickets {
-				return ErrExecutorAssignmentConflict
+				return ErrExecutorOpenTickets
 			}
 		}
+	}
+
+	// Редактирование специальности не меняет статус отключенного профиля.
+	if assignment.PositionOnly {
+		if _, err := tx.Exec(ctx, `
+			UPDATE executor_profiles SET position_id = $3
+			WHERE user_id = $1 AND dormitory_id = $2
+		`, assignment.UserID, assignment.DormitoryID, assignment.PositionID); err != nil {
+			return fmt.Errorf("изменить специальность исполнителя: %w", err)
+		}
+		return tx.Commit(ctx)
 	}
 
 	var executorRoleID int64
@@ -133,7 +136,10 @@ func (repo *Repository) AssignExecutor(
 		INSERT INTO executor_profiles (user_id, dormitory_id, position_id)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (user_id) DO UPDATE
-		SET position_id = EXCLUDED.position_id
+		SET dormitory_id = EXCLUDED.dormitory_id,
+		    position_id = EXCLUDED.position_id,
+		    is_active = TRUE,
+		    deactivated_at = NULL
 	`, assignment.UserID, assignment.DormitoryID, assignment.PositionID)
 	if err != nil {
 		return fmt.Errorf("создать профиль исполнителя: %w", err)
@@ -183,6 +189,7 @@ type AdminAssignment struct {
 
 func (repo *Repository) AssignAdmin(
 	ctx context.Context,
+	managerID int64,
 	assignment AdminAssignment,
 ) error {
 	tx, err := repo.db.Begin(ctx)
@@ -190,6 +197,14 @@ func (repo *Repository) AssignAdmin(
 		return fmt.Errorf("начать транзакцию назначения администратора: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
+	previousID, err := lockAdminDormitory(ctx, tx, assignment.UserID)
+	if err != nil {
+		return err
+	}
+	if previousID != nil && *previousID == assignment.DormitoryID {
+		return nil
+	}
 
 	var adminRoleID int64
 
@@ -223,6 +238,10 @@ func (repo *Repository) AssignAdmin(
 		return fmt.Errorf("создать профиль администратора: %w", err)
 	}
 
+	if err := recordAdminChange(ctx, tx, managerID, assignment.UserID, previousID, &assignment.DormitoryID); err != nil {
+		return err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("сохранить назначение администратора: %w", err)
 	}
@@ -230,12 +249,20 @@ func (repo *Repository) AssignAdmin(
 	return nil
 }
 
-func (repo *Repository) DeactivateAdmin(ctx context.Context, userID int64) error {
+func (repo *Repository) DeactivateAdmin(ctx context.Context, managerID, userID int64) error {
 	tx, err := repo.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("начать снятие роли администратора: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
+	previousID, err := lockAdminDormitory(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if previousID == nil {
+		return ErrAdminUnavailable
+	}
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE admin_profiles
@@ -253,6 +280,9 @@ func (repo *Repository) DeactivateAdmin(ctx context.Context, userID int64) error
 		WHERE user_id = $1 AND role_id = (SELECT id FROM roles WHERE name = 'admin')
 	`, userID); err != nil {
 		return fmt.Errorf("снять роль администратора: %w", err)
+	}
+	if err := recordAdminChange(ctx, tx, managerID, userID, previousID, nil); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("сохранить снятие роли администратора: %w", err)
@@ -343,6 +373,7 @@ func (repo *Repository) DeactivateExecutor(
 			    finished_at = NULL
 			FROM system_transitions transition
 			WHERE ticket.assignee_id = $1
+			  AND ticket.dormitory_id = $2
 			  AND ticket.status_id = transition.from_status_id
 			RETURNING
 				ticket.id,
@@ -361,7 +392,7 @@ func (repo *Repository) DeactivateExecutor(
 			returned.to_status_id,
 			NULL
 		FROM returned_tickets returned
-	`, deactivation.UserID)
+	`, deactivation.UserID, deactivation.DormitoryID)
 	if err != nil {
 		return fmt.Errorf("вернуть заявки деактивированного исполнителя в очередь: %w", err)
 	}
@@ -421,13 +452,8 @@ type ExecutorListItem struct {
 
 func (repo *Repository) ListExecutors(
 	ctx context.Context,
-	dormitoryID *int64,
+	dormitoryID int64,
 ) ([]ExecutorListItem, error) {
-	var dormitoryFilter any
-	if dormitoryID != nil {
-		dormitoryFilter = *dormitoryID
-	}
-
 	rows, err := repo.db.Query(ctx, `
 		SELECT
 			ep.user_id,
@@ -446,9 +472,9 @@ func (repo *Repository) ListExecutors(
 		JOIN users u ON u.id = ep.user_id
 		JOIN dormitories d ON d.id = ep.dormitory_id
 		JOIN positions p ON p.id = ep.position_id
-		WHERE $1::BIGINT IS NULL OR ep.dormitory_id = $1
+		WHERE ep.dormitory_id = $1
 		ORDER BY d.number, p.name, u.last_name, u.first_name, ep.user_id
-	`, dormitoryFilter)
+	`, dormitoryID)
 	if err != nil {
 		return nil, fmt.Errorf("получить список исполнителей: %w", err)
 	}
@@ -492,28 +518,12 @@ func (repo *Repository) GetActiveAdminDormitoryID(
 ) (int64, bool, error) {
 	var dormitoryID int64
 
-	err := repo.db.QueryRow(ctx, `
-		SELECT COALESCE(
-			(
-				SELECT ap.dormitory_id
-				FROM admin_profiles ap
-				JOIN user_roles ur ON ur.user_id = ap.user_id
-				JOIN roles r ON r.id = ur.role_id
-				WHERE ap.user_id = $1
-				  AND ap.is_active
-				  AND r.name = 'admin'
-				LIMIT 1
-			),
-			0
-		)
-	`, managerID).Scan(&dormitoryID)
+	err := repo.db.QueryRow(ctx, activeAdminDormitorySQL, managerID).Scan(&dormitoryID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
 	if err != nil {
 		return 0, false, fmt.Errorf("получить общежитие администратора: %w", err)
 	}
-
-	if dormitoryID == 0 {
-		return 0, false, nil
-	}
-
 	return dormitoryID, true, nil
 }

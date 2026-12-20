@@ -1,11 +1,6 @@
 {% extends "app_base.html" %}
 
-{% set dormitory_label = 'общежития' %}
-{% if 'super_admin' in g.user.roles %}
-    {% set dormitory_label = 'всех общежитий' %}
-{% elif g.admin_dormitory %}
-    {% set dormitory_label = 'общежития №' ~ g.admin_dormitory.number %}
-{% endif %}
+{% set dormitory_label = 'общежития №' ~ g.admin_dormitory.number %}
 
 {% block workspace_navigation %}
         {% include "_admin_navigation.html" %}

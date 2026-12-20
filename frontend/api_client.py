@@ -133,19 +133,27 @@ def reassign_ticket(token, ticket_id, executor_id):
 def get_admin_executors(token):
     return _get("/admin/executors", token)
 
-def get_admins(token, dormitory_id=None):
-    endpoint = "/admin/admins"
+def _get_by_dormitory(endpoint, token, dormitory_id):
     if dormitory_id is not None:
         endpoint += "?" + urlencode({"dormitory_id": dormitory_id})
     return _get(endpoint, token)
 
+def get_admins(token, dormitory_id=None):
+    return _get_by_dormitory("/admin/admins", token, dormitory_id)
+
+def get_admin_history(token, dormitory_id=None):
+    return _get_by_dormitory("/admin/admins/history", token, dormitory_id)
+
 def search_admin_users(token, query):
     return _get("/admin/users?" + urlencode({"q": query}), token)
 
-def assign_executor(token, user_id, dormitory_id, position_id):
-    return _post("/admin/executors", {
+def assign_executor(token, user_id, dormitory_id, position_id, *, position_only=False):
+    payload = {
         "user_id": user_id, "dormitory_id": dormitory_id, "position_id": position_id,
-    }, token)
+    }
+    if position_only:
+        payload["position_only"] = True
+    return _post("/admin/executors", payload, token)
 
 def set_executor_active(token, user_id, dormitory_id, *, active):
     endpoint = "/admin/executors/activate" if active else "/admin/executors/deactivate"

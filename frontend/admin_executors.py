@@ -23,7 +23,9 @@ def _executors():
             abort(502)
         if not all(isinstance(profile.get(k), bool) for k in ("is_active", "account_active")):
             abort(502)
-    return profiles
+    return [profile for profile in profiles
+            if profile["dormitory_id"] == g.admin_dormitory["id"]
+            and profile["dormitory_number"] == g.admin_dormitory["number"]]
 
 
 def _render_index(profiles, action_error="", response_status=200, *, positions=None):
@@ -52,49 +54,58 @@ def index():
 
 def _candidates(query, profiles):
     people = search_registered_users(query)
-    assigned = {p["user_id"] for p in profiles}
+    local_profiles = {p["user_id"]: p for p in profiles}
     for user in people:
-        user["already_executor"] = user["user_id"] in assigned or "executor" in user["roles"]
+        profile = local_profiles.get(user["user_id"])
+        user["assignment_error"] = ""
+        user["inactive_here"] = profile is not None and not profile["is_active"]
+        if profile and profile["is_active"]:
+            user["assignment_error"] = "Пользователь уже работает исполнителем в вашем общежитии."
+        elif "executor" in user["roles"]:
+            user["assignment_error"] = "Пользователь уже работает исполнителем в другом общежитии."
     return people
 
 
-def _dormitories(profiles):
-    if "super_admin" in g.user["roles"]:
-        return catalog_options(api_client.get_dormitories(), "number")
-    if g.admin_dormitory:
-        return [g.admin_dormitory]
-    if profiles:
-        first = profiles[0]
-        if any(p["dormitory_id"] != first["dormitory_id"] for p in profiles):
-            abort(502)
-        return [{"id": first["dormitory_id"], "number": first["dormitory_number"]}]
-    return catalog_options(api_client.get_dormitories(), "number")
+def _assignment_conflict(response):
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    message = data.get("error") if isinstance(data, dict) else None
+    if isinstance(message, str) and message.strip():
+        return message.strip()
+    return "Не удалось изменить назначение. Обновите список исполнителей."
 
 
-def _assign(candidates, dormitories, positions, errors):
+def _assign(candidates, positions, errors):
     user = next((u for u in candidates if str(u["user_id"]) == request.form.get("user_id")), None)
     if not user:
         errors["user_id"] = "Выберите пользователя из результатов поиска"
-    elif user["already_executor"]:
-        errors["user_id"] = "Пользователь уже назначен исполнителем"
-    dormitory = next((d for d in dormitories if str(d["id"]) == request.form.get("dormitory_id")), None)
+    elif user["assignment_error"]:
+        errors["user_id"] = user["assignment_error"]
+    dormitory = g.admin_dormitory
     position = next((p for p in positions if str(p["id"]) == request.form.get("position_id")), None)
-    if not dormitory:
-        errors["dormitory_id"] = "Выберите свое общежитие"
+    if request.form.get("dormitory_id") != str(dormitory["id"]):
+        errors["dormitory_id"] = "Общежитие изменилось. Проверьте назначение."
     if not position:
         errors["position_id"] = "Выберите специальность"
     if errors:
-        return 409 if user and user["already_executor"] else 400
+        return 409 if user and user["assignment_error"] else 400
 
     response = api_client.assign_executor(g.access_token, user["user_id"], dormitory["id"], position["id"])
     if response is not None and response.status_code == 403:
-        errors["dormitory_id"] = "Нет прав на назначение в этом общежитии. Проверьте номер."
+        errors["dormitory_id"] = "Нет прав на назначение в этом общежитии."
         return 403
     check_api_access(response)
-    if response is None or response.status_code != 204:
-        if response is not None and response.status_code in (400, 409):
-            errors["user_id"] = "Назначение недоступно. Проверьте пользователя и специальность."
-            return response.status_code
+    if response is None:
+        abort(502)
+    if response.status_code == 409:
+        errors["user_id"] = _assignment_conflict(response)
+        return 409
+    if response.status_code == 400:
+        errors["user_id"] = "Некорректные данные назначения. Обновите страницу и повторите поиск."
+        return 400
+    if response.status_code != 204:
         abort(502)
     return 204
 
@@ -104,7 +115,7 @@ def assign():
     submitting = request.method == "POST"
     query = (request.form if submitting else request.args).get("q", "").strip()
     search_requested = submitting or "q" in request.args
-    candidates, dormitories, positions = [], [], []
+    candidates, positions = [], []
     errors = {}
     search_error = ""
     status = 200
@@ -116,16 +127,15 @@ def assign():
             profiles = _executors()
             candidates = _candidates(query, profiles)
             if candidates:
-                dormitories = _dormitories(profiles)
                 positions = catalog_options(api_client.get_positions(), "name")
-                if not dormitories or not positions:
+                if not positions:
                     abort(502)
             if submitting:
                 if not candidates:
                     search_error = "Пользователь больше не найден. Повторите поиск."
                     status = 400
                 else:
-                    status = _assign(candidates, dormitories, positions, errors)
+                    status = _assign(candidates, positions, errors)
                     if status == 204:
                         flash("Пользователь назначен исполнителем.", "admin-executors")
                         return redirect(url_for("admin_executors.index"), code=303)
@@ -133,9 +143,8 @@ def assign():
         "admin_executor_assign.html", query=query, search_requested=search_requested,
         search_error=search_error, candidates=candidates, errors=errors,
         selected_user=request.form.get("user_id", ""), selected_position=request.form.get("position_id", ""),
-        selected_dormitory=request.form.get("dormitory_id", ""),
-        can_assign=any(not item["already_executor"] for item in candidates),
-        positions=positions, dormitories=dormitories,
+        can_assign=any(not item["assignment_error"] for item in candidates),
+        positions=positions,
     ), status
 
 
@@ -156,7 +165,7 @@ def change_position(user_id):
         return _render_index(profiles, "Выберите другую специальность.", 400, positions=positions)
 
     response = api_client.assign_executor(
-        g.access_token, user_id, profile["dormitory_id"], position["id"]
+        g.access_token, user_id, profile["dormitory_id"], position["id"], position_only=True
     )
     check_api_access(response)
     status = response.status_code if response is not None else 502
@@ -164,7 +173,7 @@ def change_position(user_id):
         flash(f"Специальность изменена на «{position['label']}».", "admin-executors")
         return redirect(url_for("admin_executors.index", filter=_selected_filter()), code=303)
     if status == 409:
-        message = "Не удалось изменить специальность. Проверьте, нет ли у исполнителя незавершенных заявок."
+        message = _assignment_conflict(response)
     elif status == 400:
         message = "Проверьте выбранную специальность."
     else:

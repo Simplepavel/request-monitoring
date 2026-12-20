@@ -258,7 +258,7 @@ def _admin_ticket_list():
                     "assignee_name", "assignee_email", "assignee_phone")
         if not all(isinstance(ticket.get(key), str) for key in contacts):
             abort(502)
-    return tickets
+    return [ticket for ticket in tickets if ticket["dormitory_number"] == g.admin_dormitory["number"]]
 
 
 @app.get("/admin/tickets")
@@ -393,6 +393,7 @@ def _ticket_data(response):
     return _read_json(response)
 
 
+@app.template_filter("local_time")
 def _local_time(value):
     try:
         date = datetime.fromisoformat(value)
