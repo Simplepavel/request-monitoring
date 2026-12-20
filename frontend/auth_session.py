@@ -5,6 +5,7 @@ from time import monotonic
 from flask import abort, current_app, flash, g, redirect, request, session, url_for
 
 import api_client
+from catalogs import positive_id
 
 TOKEN_TTL = 30 * 60
 _lock = Lock()
@@ -122,5 +123,13 @@ def check_session():
     role = _required_role()
     if role and role not in user["roles"]:
         abort(403)
+    dormitory = user.get("admin_dormitory") if "admin" in user["roles"] else None
+    if dormitory is not None and (
+        not isinstance(dormitory, dict)
+        or not positive_id(dormitory.get("id"))
+        or not positive_id(dormitory.get("number"))
+    ):
+        abort(503)
+    g.admin_dormitory = dormitory
     g.user = user
     g.access_token = token

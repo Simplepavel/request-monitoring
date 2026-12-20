@@ -1,6 +1,6 @@
 {% extends "admin_base.html" %}
 
-{% block title %}Исполнители{% endblock %}
+{% block title %}Исполнители {{ dormitory_label }}{% endblock %}
 
 {% block scripts %}
     <script src="{{ url_for('static', filename='admin-executors.js') }}" defer></script>
@@ -8,7 +8,7 @@
 
 {% block page_content %}
             <div class="admin-executors-heading">
-                <h1 class="workspace-title" id="page-title">Исполнители</h1>
+                <h1 class="workspace-title" id="page-title">{{ self.title() }}</h1>
                 <a class="workspace-button workspace-button--primary" href="{{ url_for('admin_executors.assign') }}">Назначить исполнителя</a>
             </div>
             <p class="executor-intro">Здесь можно назначить нового исполнителя, отключить или повторно включить существующего.</p>

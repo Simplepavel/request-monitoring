@@ -22,7 +22,7 @@ def _assign_admin(candidates, dormitories, errors):
     if response is None or response.status_code != 204:
         if response is not None and response.status_code in (400, 409):
             return response.status_code, "Назначение не сохранено. Проверьте пользователя и общежитие."
-        return 502, "Не удалось подтвердить назначение. Перед повторной отправкой проверьте, за каким общежитием закреплён пользователь."
+        return 502, "Не удалось подтвердить назначение. Перед повторной отправкой проверьте, за каким общежитием закреплен пользователь."
 
     full_name = " ".join(user[key] for key in ("last_name", "first_name", "middle_name") if user[key])
     flash(f"{full_name} — назначение администратором общежития №{dormitory['number']} сохранено.", "super-admin")

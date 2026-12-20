@@ -277,6 +277,23 @@ def admin_tickets():
     )
 
 
+def _save_ticket_priority(ticket_id, priority):
+    if priority not in TICKET_PRIORITIES:
+        return "Выберите приоритет заявки."
+
+    response = api_client.set_ticket_priority(g.access_token, ticket_id, priority)
+    check_api_access(response)
+    if response is None:
+        return "Сервер не ответил. Обновите заявку и проверьте приоритет."
+    if response.status_code == 204:
+        return ""
+    if response.status_code == 400:
+        return "Сервер отклонил выбранный приоритет."
+    if response.status_code == 409:
+        return "Заявку больше нельзя изменить. Обновите страницу."
+    return "Не удалось сохранить приоритет. Попробуйте еще раз позже."
+
+
 @app.route("/admin/tickets/<int:ticket_id>", methods=["GET", "POST"])
 def admin_ticket_detail(ticket_id):
     if not 0 < ticket_id <= 2**63 - 1:
@@ -288,21 +305,17 @@ def admin_ticket_detail(ticket_id):
     position = ticket["position_name"]
     selected_status, selected_position = _admin_filter_values({position})
     action_error = ""
+    selected_priority = ticket["priority"]
+    priority_error = ""
     if request.method == "POST":
         action = request.form.get("action")
         if action == "priority":
-            try:
-                new_priority = int(request.form.get("priority", ""))
-            except ValueError:
-                new_priority = 0
-            response = api_client.set_ticket_priority(
-                g.access_token, ticket_id, new_priority)
-            check_api_access(response)
-            if response is not None and response.status_code == 204:
-                flash("Приоритет заявки обновлён.",
+            selected_priority = request.form.get("priority", type=int)
+            priority_error = _save_ticket_priority(ticket_id, selected_priority)
+            if not priority_error:
+                flash("Приоритет заявки обновлен.",
                       f"admin-ticket-{ticket_id}")
                 return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
-            action_error = "Не удалось изменить приоритет заявки. Допустимые значения: от 1 до 4."
         elif action == "assignee":
             try:
                 executor_id = int(request.form.get("executor_id", ""))
@@ -312,7 +325,7 @@ def admin_ticket_detail(ticket_id):
                 g.access_token, ticket_id, executor_id)
             check_api_access(response)
             if response is not None and response.status_code == 204:
-                flash("Исполнитель заявки изменён.",
+                flash("Исполнитель заявки изменен.",
                       f"admin-ticket-{ticket_id}")
                 return redirect(url_for("admin_ticket_detail", ticket_id=ticket_id, status=selected_status, position=selected_position), code=303)
             action_error = "Не удалось переназначить заявку. Проверьте активного исполнителя той же специальности и общежития."
@@ -340,6 +353,9 @@ def admin_ticket_detail(ticket_id):
         action_notice=" ".join(get_flashed_messages(
             category_filter=[f"admin-ticket-{ticket_id}"])),
         action_error=action_error,
+        priorities=TICKET_PRIORITIES,
+        selected_priority=selected_priority,
+        priority_error=priority_error,
         eligible_executors=eligible_executors,
     )
 
@@ -660,7 +676,7 @@ def _submission_error(response, *, calculates_priority=False):
     if response.status_code == 400:
         return "Сервер отклонил данные. Проверьте поля заявки.", 400
     if response.status_code == 409:
-        return "Статус заявки изменился. Откройте её заново.", 409
+        return "Статус заявки изменился. Откройте ее заново.", 409
     if calculates_priority and response.status_code == 503:
         return "Не удалось определить приоритет заявки. Попробуйте позже.", 503
     return "Не удалось подтвердить отправку. Проверьте «Мои заявки».", 502
@@ -754,7 +770,7 @@ def edit_ticket(ticket_id):
     ticket = _resident_ticket(ticket_id)
     if ticket["status"] not in ("pending_review", "rejected_by_executor"):
         return _render_ticket_detail(
-            ticket, action_error="Изменить можно только ожидающую принятия или отклонённую заявку.",
+            ticket, action_error="Изменить можно только ожидающую принятия или отклоненную заявку.",
             response_status=409,
         )
     return _ticket_form(ticket, _rejection_reason(_ticket_history(ticket_id)) if ticket["status"] == "rejected_by_executor" else "")
