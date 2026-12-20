@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -108,14 +109,15 @@ func (repo *Repository) GetUserCredentialsByEmail(
 }
 
 type CurrentUser struct {
-	ID            int64    `json:"user_id"`
-	LastName      string   `json:"last_name"`
-	FirstName     string   `json:"first_name"`
-	MiddleName    string   `json:"middle_name"`
-	Phone         string   `json:"phone"`
-	Email         string   `json:"email"`
-	Roles         []string `json:"roles"`
-	AccountActive bool     `json:"account_active"`
+	ID             int64      `json:"user_id"`
+	LastName       string     `json:"last_name"`
+	FirstName      string     `json:"first_name"`
+	MiddleName     string     `json:"middle_name"`
+	Phone          string     `json:"phone"`
+	Email          string     `json:"email"`
+	Roles          []string   `json:"roles"`
+	AccountActive  bool       `json:"account_active"`
+	AdminDormitory *Dormitory `json:"admin_dormitory,omitempty"`
 }
 
 func (repo *Repository) GetCurrentUser(
@@ -123,6 +125,7 @@ func (repo *Repository) GetCurrentUser(
 	userID int64,
 ) (CurrentUser, error) {
 	var user CurrentUser
+	var dormitory Dormitory
 
 	err := repo.db.QueryRow(ctx, `
 		SELECT
@@ -133,6 +136,8 @@ func (repo *Repository) GetCurrentUser(
 			u.phone,
 			u.email,
 			u.is_active,
+			COALESCE(d.id, 0),
+			COALESCE(d.number, 0),
 			COALESCE(
 				(
 					SELECT array_agg(r.name::text ORDER BY r.name)
@@ -152,6 +157,7 @@ func (repo *Repository) GetCurrentUser(
 		FROM users u
 		LEFT JOIN executor_profiles ep ON ep.user_id = u.id
 		LEFT JOIN admin_profiles ap ON ap.user_id = u.id
+		LEFT JOIN dormitories d ON d.id = ap.dormitory_id AND ap.is_active
 		LEFT JOIN super_admin_profiles sap ON sap.user_id = u.id
 		WHERE u.id = $1
 	`, userID).Scan(
@@ -162,12 +168,17 @@ func (repo *Repository) GetCurrentUser(
 		&user.Phone,
 		&user.Email,
 		&user.AccountActive,
+		&dormitory.ID,
+		&dormitory.Number,
 		&user.Roles,
 	)
 	if err != nil {
 		return CurrentUser{}, fmt.Errorf("получить текущего пользователя: %w", err)
 	}
-
+	if slices.Contains(user.Roles, "admin") {
+		user.AdminDormitory = &dormitory
+	}
+	
 	return user, nil
 }
 
