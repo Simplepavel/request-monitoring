@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE ISSPECS [
+  <!ELEMENT ISSPECS   (DESCRIPTION, DATA, ROLES, TECHSPEC)>
+  <!ELEMENT DESCRIPTION (TITLE,SUBJ)>
+  <!ELEMENT TITLE    (#PCDATA)>
+  <!ELEMENT SUBJ     (#PCDATA)>
+
+  <!ELEMENT DATA     (ENTITY+,RELATIONSHIP+,CONSTRAINT+)>
+  <!ELEMENT ENTITY   (PROPERTY+)>
+  <!ATTLIST ENTITY   ent_id ID #REQUIRED>
+  <!ELEMENT PROPERTY (#PCDATA)>
+  <!ELEMENT RELATIONSHIP (PROPERTY*)>
+  <!ATTLIST RELATIONSHIP ent_ids IDREFS #REQUIRED >
+
+  <!ELEMENT CONSTRAINT (#PCDATA)>
+
+  <!ELEMENT ROLES    (ROLE+)>
+  <!ELEMENT ROLE     (TITLE, RESPONSIBILITY+,TOTALUSERS)>
+  <!ELEMENT RESPONSIBILITY  (#PCDATA)>
+  <!ELEMENT TOTALUSERS (#PCDATA)>
+
+
+  <!ELEMENT TECHSPEC (TYPE,DEVTOOLS,DBMS,TESTING)>
+  <!ELEMENT TYPE     (#PCDATA)>
+  <!ELEMENT DEVTOOLS (DEV+)>
+  <!ELEMENT DEV      (#PCDATA)>
+  <!ELEMENT DBMS     (TITLE,VERSION,REASONING)>
+  <!ELEMENT VERSION  (#PCDATA)>
+  <!ELEMENT REASONING  (#PCDATA)>
+  <!ELEMENT TESTING (TEST+)>
+  <!ELEMENT TEST (#PCDATA)>
+]>
+
+<ISSPECS>
+  <DESCRIPTION>
+    <TITLE>Система заявок общежитий</TITLE>
+    <SUBJ>Регистрация и выполнение заявок на бытовой ремонт в общежитиях. Система направляет заявку в очередь по специальности и месту, оценивает срочность, хранит историю переходов и контролирует срок проверки результата.</SUBJ>
+  </DESCRIPTION>
+
+  <DATA>
+
+    <ENTITY ent_id="users">
+      <PROPERTY>Учетная запись. Имя, контакты, хеш пароля и признак активности.</PROPERTY>
+      <PROPERTY>id —  уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>last_name — фамилия</PROPERTY>
+      <PROPERTY>first_name — имя</PROPERTY>
+      <PROPERTY>middle_name — отчество (необязательно)</PROPERTY>
+      <PROPERTY>phone — контактный телефон</PROPERTY>
+      <PROPERTY>email — адрес электронной почты</PROPERTY>
+      <PROPERTY>password_hash — хеш пароля</PROPERTY>
+      <PROPERTY>is_active — признак активности</PROPERTY>
+      <PROPERTY>created_at — время создания</PROPERTY>
+      <PROPERTY>updated_at — время последнего изменения</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="roles">
+      <PROPERTY>Справочник ролей. resident, executor, admin, super_admin.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>name — наименование</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="user_roles">
+      <PROPERTY>Связь пользователей с ролями. Составной ключ исключает дубль.</PROPERTY>
+      <PROPERTY>user_id — пользователь</PROPERTY>
+      <PROPERTY>role_id — роль</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="dormitories">
+      <PROPERTY>Общежития. Видимый номер отличается от внутреннего идентификатора.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>number — номер общежития</PROPERTY>
+      <PROPERTY>created_at — время создания</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="positions">
+      <PROPERTY>Специальности. plumber, electrician, locksmith.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>name — наименование</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="executor_profiles">
+      <PROPERTY>Общежитие, специальность и активность исполнителя.</PROPERTY>
+      <PROPERTY>user_id — пользователь</PROPERTY>
+      <PROPERTY>dormitory_id — общежитие</PROPERTY>
+      <PROPERTY>position_id — специальность исполнителя</PROPERTY>
+      <PROPERTY>is_active — признак активности</PROPERTY>
+      <PROPERTY>deactivated_at — время отключения (необязательно)</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="admin_profiles">
+      <PROPERTY>Текущее или последнее общежитие администратора и признак активности.</PROPERTY>
+      <PROPERTY>user_id — пользователь</PROPERTY>
+      <PROPERTY>dormitory_id — общежитие</PROPERTY>
+      <PROPERTY>is_active — признак активности</PROPERTY>
+      <PROPERTY>deactivated_at — время отключения (необязательно)</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="super_admin_profiles">
+      <PROPERTY>Статус суперадминистратора. Общежитие не задается.</PROPERTY>
+      <PROPERTY>user_id — пользователь</PROPERTY>
+      <PROPERTY>is_active — признак активности</PROPERTY>
+      <PROPERTY>deactivated_at — время отключения (необязательно)</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="admin_assignment_history">
+      <PROPERTY>Кто назначил, перевел или снял администратора и когда это произошло.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>admin_id — пользователь, чье назначение изменилось</PROPERTY>
+      <PROPERTY>changed_by — инициатор изменения</PROPERTY>
+      <PROPERTY>previous_dormitory_id — общежитие до изменения (необязательно)</PROPERTY>
+      <PROPERTY>new_dormitory_id — общежитие после изменения (необязательно)</PROPERTY>
+      <PROPERTY>changed_at — время изменения</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="tickets">
+      <PROPERTY>Заявка на ремонт, ее автор, исполнитель, место, состояние и оценка срочности.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>author_id — автор</PROPERTY>
+      <PROPERTY>assignee_id — ответственный исполнитель (необязательно)</PROPERTY>
+      <PROPERTY>dormitory_id — общежитие</PROPERTY>
+      <PROPERTY>block_number — номер блока с указанием этажа</PROPERTY>
+      <PROPERTY>room_letter — буква комнаты (необязательно)</PROPERTY>
+      <PROPERTY>location_description — уточнение места поломки (необязательно)</PROPERTY>
+      <PROPERTY>position_id — специальность исполнителя</PROPERTY>
+      <PROPERTY>status_id — текущий статус</PROPERTY>
+      <PROPERTY>title — заголовок заявки (необязательно)</PROPERTY>
+      <PROPERTY>description — описание проблемы</PROPERTY>
+      <PROPERTY>priority — уровень срочности от 1 до 4</PROPERTY>
+      <PROPERTY>created_at — время создания</PROPERTY>
+      <PROPERTY>finished_at — время выполнения работы исполнителем (необязательно)</PROPERTY>
+      <PROPERTY>priority_reason — поле для пояснения оценки</PROPERTY>
+      <PROPERTY>priority_state — состояние расчета приоритета</PROPERTY>
+      <PROPERTY>priority_attempts — количество попыток оценки</PROPERTY>
+      <PROPERTY>priority_retry_at — время следующей попытки оценки (необязательно)</PROPERTY>
+      <PROPERTY>idempotency_key — ключ повторной отправки формы (необязательно)</PROPERTY>
+      <PROPERTY>request_hash — отпечаток полей заявки для проверки повторной отправки (необязательно)</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="ticket_statuses">
+      <PROPERTY>Справочник семи состояний. Конечные состояния — completed и cancelled.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>name — наименование</PROPERTY>
+      <PROPERTY>is_final — признак конечного статуса</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="status_transitions">
+      <PROPERTY>Допустимая пара состояний, роль инициатора и обязательность пояснения. Без роли — системный переход.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>from_status_id — статус до перехода</PROPERTY>
+      <PROPERTY>to_status_id — статус после перехода</PROPERTY>
+      <PROPERTY>actor_role_id — роль инициатора перехода (необязательно)</PROPERTY>
+      <PROPERTY>comment_required — обязательность пояснения</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="ticket_status_history">
+      <PROPERTY>Журнал переходов. Первая запись без исходного статуса. В поле comment находятся причины отказа и возврата.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>ticket_id — заявка</PROPERTY>
+      <PROPERTY>from_status_id — статус до перехода (необязательно)</PROPERTY>
+      <PROPERTY>to_status_id — статус после перехода</PROPERTY>
+      <PROPERTY>changed_by — инициатор изменения (необязательно)</PROPERTY>
+      <PROPERTY>comment — пояснение к смене статуса (необязательно)</PROPERTY>
+      <PROPERTY>changed_at — время изменения</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="ticket_assignment_history">
+      <PROPERTY>Таблица для хранения истории смены исполнителей. Приложение не записывает в нее данные.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>ticket_id — заявка</PROPERTY>
+      <PROPERTY>previous_assignee_id — предыдущий исполнитель (необязательно)</PROPERTY>
+      <PROPERTY>new_assignee_id — новый исполнитель (необязательно)</PROPERTY>
+      <PROPERTY>changed_by — инициатор изменения (необязательно)</PROPERTY>
+      <PROPERTY>reason — причина изменения (необязательно)</PROPERTY>
+      <PROPERTY>changed_at — время изменения</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="ticket_comments">
+      <PROPERTY>Резерв для отдельных сообщений. Текущие комментарии к действиям записываются в журнал статусов.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>ticket_id — заявка</PROPERTY>
+      <PROPERTY>author_id — автор</PROPERTY>
+      <PROPERTY>content — текст комментария</PROPERTY>
+      <PROPERTY>created_at — время создания</PROPERTY>
+    </ENTITY>
+
+    <ENTITY ent_id="ticket_photos">
+      <PROPERTY>Резерв для путей к файлам. Загрузка фотографий через интерфейс не предусмотрена.</PROPERTY>
+      <PROPERTY>id — уникальный идентификатор записи</PROPERTY>
+      <PROPERTY>ticket_id — заявка</PROPERTY>
+      <PROPERTY>file_path — путь к фотографии</PROPERTY>
+      <PROPERTY>uploaded_at — время загрузки</PROPERTY>
+    </ENTITY>
+    <RELATIONSHIP ent_ids="user_roles users">
+      <PROPERTY>user_roles.user_id → users.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="user_roles roles">
+      <PROPERTY>user_roles.role_id → roles.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="executor_profiles users">
+      <PROPERTY>executor_profiles.user_id → users.id. У пользователя может быть только один профиль этого типа.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="executor_profiles dormitories">
+      <PROPERTY>executor_profiles.dormitory_id → dormitories.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="executor_profiles positions">
+      <PROPERTY>executor_profiles.position_id → positions.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_profiles users">
+      <PROPERTY>admin_profiles.user_id → users.id. У пользователя может быть только один профиль этого типа.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_profiles dormitories">
+      <PROPERTY>admin_profiles.dormitory_id → dormitories.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="super_admin_profiles users">
+      <PROPERTY>super_admin_profiles.user_id → users.id. У пользователя может быть только один профиль этого типа.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_assignment_history users">
+      <PROPERTY>admin_assignment_history.admin_id → users.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_assignment_history users">
+      <PROPERTY>admin_assignment_history.changed_by → users.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_assignment_history dormitories">
+      <PROPERTY>admin_assignment_history.previous_dormitory_id → dormitories.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="admin_assignment_history dormitories">
+      <PROPERTY>admin_assignment_history.new_dormitory_id → dormitories.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="tickets users">
+      <PROPERTY>tickets.author_id → users.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="tickets users">
+      <PROPERTY>tickets.assignee_id → users.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="tickets dormitories">
+      <PROPERTY>tickets.dormitory_id → dormitories.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="tickets positions">
+      <PROPERTY>tickets.position_id → positions.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="tickets ticket_statuses">
+      <PROPERTY>tickets.status_id → ticket_statuses.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="status_transitions ticket_statuses">
+      <PROPERTY>status_transitions.from_status_id → ticket_statuses.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="status_transitions ticket_statuses">
+      <PROPERTY>status_transitions.to_status_id → ticket_statuses.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="status_transitions roles">
+      <PROPERTY>status_transitions.actor_role_id → roles.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_status_history tickets">
+      <PROPERTY>ticket_status_history.ticket_id → tickets.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_status_history ticket_statuses">
+      <PROPERTY>ticket_status_history.from_status_id → ticket_statuses.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_status_history ticket_statuses">
+      <PROPERTY>ticket_status_history.to_status_id → ticket_statuses.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_status_history users">
+      <PROPERTY>ticket_status_history.changed_by → users.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_assignment_history tickets">
+      <PROPERTY>ticket_assignment_history.ticket_id → tickets.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_assignment_history users">
+      <PROPERTY>ticket_assignment_history.previous_assignee_id → users.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_assignment_history users">
+      <PROPERTY>ticket_assignment_history.new_assignee_id → users.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_assignment_history users">
+      <PROPERTY>ticket_assignment_history.changed_by → users.id. На одну дочернюю запись приходится 0 или 1 родительская запись. На одну родительскую — от 0 до нескольких дочерних.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_comments tickets">
+      <PROPERTY>ticket_comments.ticket_id → tickets.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_comments users">
+      <PROPERTY>ticket_comments.author_id → users.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <RELATIONSHIP ent_ids="ticket_photos tickets">
+      <PROPERTY>ticket_photos.ticket_id → tickets.id. Каждая запись ссылается на одну родительскую запись.</PROPERTY>
+    </RELATIONSHIP>
+    <CONSTRAINT>В user_roles первичный ключ составляют user_id и role_id. У каждого пользователя не более одного профиля каждой служебной роли.</CONSTRAINT>
+    <CONSTRAINT>Регистрация дает роль жителя. Для служебных действий учитываются действующая роль, активность профиля и назначение по общежитию.</CONSTRAINT>
+    <CONSTRAINT>Почта уникальна после нормализации приложением. Телефон начинается с плюса и содержит от 8 до 15 цифр. Пароль от 12 символов до 72 байт включительно.</CONSTRAINT>
+    <CONSTRAINT>Номер блока состоит из положительного номера этажа и двух цифр от 01 до 99. Допустимая буква комнаты — а или б. Ввод описания от 1 до 5000 символов проверяет приложение.</CONSTRAINT>
+    <CONSTRAINT>Созданная заявка ожидает принятия. Взять свободную заявку может только активный исполнитель той же специальности и общежития, кроме автора.</CONSTRAINT>
+    <CONSTRAINT>Отклонение и возврат требуют пояснения. Отменить можно только свою свободную заявку до принятия. Отклоненную можно исправить и отправить повторно.</CONSTRAINT>
+    <CONSTRAINT>После выполнения житель подтверждает результат или возвращает заявку. Спустя 72 часа ожидания система закрывает ее. Завершенные и отмененные заявки окончательны.</CONSTRAINT>
+    <CONSTRAINT>Отключение исполнителя возвращает работы в процессе и на доработке в очередь. Ожидающие подтверждения остаются на проверке. Возврат отключенному сотруднику направляет работу в очередь.</CONSTRAINT>
+    <CONSTRAINT>Смена специальности и перевод отключенного исполнителя в другое общежитие допустимы только без закрепленных незавершенных заявок. Активного исполнителя переводить нельзя.</CONSTRAINT>
+    <CONSTRAINT>Приоритет от 1 до 4, начальное значение 3. Состояние расчета pending, processing, classified, unavailable или manual. Счетчик попыток неотрицателен. Ручная оценка защищена от фоновой записи.</CONSTRAINT>
+    <CONSTRAINT>Уникальна пара author_id и ключа idempotency_key, если ключ задан. Ключ и request_hash либо оба NULL, либо оба заполнены.</CONSTRAINT>
+    <CONSTRAINT>В журнале администраторов прежнее и новое общежития различаются с учетом NULL. Одинаковое назначение повторно не журналируется.</CONSTRAINT>
+  </DATA>
+
+  <ROLES>
+
+    <ROLE>
+      <TITLE>Житель</TITLE>
+      <RESPONSIBILITY>Создает заявки, просматривает свои обращения и историю.</RESPONSIBILITY>
+      <RESPONSIBILITY>Исправляет, отменяет, подтверждает результат или возвращает с комментарием.</RESPONSIBILITY>
+      <TOTALUSERS>Все зарегистрированные пользователи</TOTALUSERS>
+    </ROLE>
+
+    <ROLE>
+      <TITLE>Исполнитель</TITLE>
+      <RESPONSIBILITY>Принимает или отклоняет подходящие работы, завершает их и выполняет доработку.</RESPONSIBILITY>
+      <TOTALUSERS>От нуля до нескольких на специальность в общежитии</TOTALUSERS>
+    </ROLE>
+
+    <ROLE>
+      <TITLE>Администратор</TITLE>
+      <RESPONSIBILITY>Просматривает заявки своего общежития, корректирует их приоритет.</RESPONSIBILITY>
+      <RESPONSIBILITY>Управляет профилями исполнителей своего общежития.</RESPONSIBILITY>
+      <TOTALUSERS>От нуля до нескольких на общежитие</TOTALUSERS>
+    </ROLE>
+
+    <ROLE>
+      <TITLE>Суперадминистратор</TITLE>
+      <RESPONSIBILITY>Управляет назначениями администраторов и просматривает историю изменений.</RESPONSIBILITY>
+      <TOTALUSERS>При первичной настройке создается один. Уникальность на всю систему не задана в БД.</TOTALUSERS>
+    </ROLE>
+  </ROLES>
+
+  <TECHSPEC>
+    <TYPE>Веб-приложение с серверными HTML-шаблонами и HTTP API в формате JSON. Кабинеты жителя, исполнителя, администратора и суперадминистратора.</TYPE>
+
+    <DEVTOOLS>
+      <DEV>Python 3.12, Flask, Jinja, requests, Gunicorn</DEV>
+      <DEV>HTML, CSS и JavaScript</DEV>
+      <DEV>Go 1.26 по go.mod, net/http, pgx/v5, JWT, bcrypt</DEV>
+      <DEV>C++20, CMake, cpp-httplib, libcurl, nlohmann/json</DEV>
+      <DEV>Docker Compose, golang-migrate v4.18.2</DEV>
+    </DEVTOOLS>
+
+    <DBMS>
+      <TITLE>PostgreSQL</TITLE>
+      <VERSION>14 (postgres:14-alpine в Docker Compose)</VERSION>
+      <REASONING>Внешние ключи и ограничения обеспечивают целостность данных. Транзакции, блокировки строк и частичные индексы поддерживают конкурентную работу очереди.</REASONING>
+    </DBMS>
+
+    <TESTING>
+      <TEST>Регистрация, вход и разграничение полномочий по ролям и общежитиям.</TEST>
+      <TEST>Создание, повторная отправка с тем же ключом, конкурентное принятие, отказ, исправление, отмена и повторная проверка.</TEST>
+      <TEST>Фоновый и ручной приоритеты, автозакрытие, перевод отключенного исполнителя и журнал назначений.</TEST>
+      <TEST>План ручных испытаний с исходными данными и критериями приемки приведен в tests.md.</TEST>
+      <TEST>Автотесты Go проверяют правила обработки заявок и клиент приоритизации. Интеграционные тесты используют отдельную базу PostgreSQL. Тесты Flask проверяют доступ и отправку форм с имитацией ответов Go API.</TEST>
+    </TESTING>
+  </TECHSPEC>
+</ISSPECS>
