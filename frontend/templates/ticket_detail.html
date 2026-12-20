@@ -43,8 +43,23 @@
                     </div>
                     <div class="ticket-detail-field">
                         <dt>Приоритет</dt>
-                        <dd>{{ ticket.priority }}</dd>
-                        {% if ticket.priority_state in ('pending', 'processing') %}<p>Оценка уточняется автоматически; сейчас показан предварительный приоритет.</p>{% elif ticket.priority_state == 'unavailable' %}<p>Сервис оценки временно недоступен; сохранён предварительный приоритет 3.</p>{% endif %}
+                        <dd>
+                            {% with priority_in_detail=true %}
+                            {% include "_ticket_priority.html" %}
+                            {% endwith %}
+                            {% if ticket.priority_state in ('pending', 'processing', 'unavailable') %}
+                            <p class="ticket-priority-note">
+                                {% if ticket.priority_state == 'unavailable' %}
+                                Сервис оценки временно недоступен.
+                                {% else %}
+                                Сервис автоматически уточняет оценку.
+                                {% endif %}
+                                {% if ticket.priority in (1, 2, 3, 4) %}
+                                Предварительный приоритет — {{ ticket.priority }}.
+                                {% endif %}
+                            </p>
+                            {% endif %}
+                        </dd>
                     </div>
                     {% if ticket.location_description %}
                     <div class="ticket-detail-field">

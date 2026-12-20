@@ -67,6 +67,24 @@ TICKET_HISTORY_LABELS = {
     "cancelled": "Житель отменил заявку.",
 }
 
+TICKET_PRIORITIES = {
+    1: ("critical", "Критический"),
+    2: ("high", "Высокий"),
+    3: ("normal", "Обычный"),
+    4: ("low", "Низкий"),
+}
+
+@app.template_filter("ticket_priority")
+def ticket_priority(ticket):
+    state = ticket.get("priority_state")
+    priority = ticket.get("priority")
+    if state in ("pending", "processing"):
+        return "pending", "Определяется"
+    if state == "unavailable":
+        return "unavailable", "Предварительный"
+    return TICKET_PRIORITIES.get(
+        priority, ("unknown", "Не указан")
+    )
 
 @app.template_filter("ticket_date")
 def ticket_date(value):
@@ -368,6 +386,8 @@ def _prepare_ticket(ticket):
     ticket.setdefault("priority_state", "classified")
     if not isinstance(ticket["priority_state"], str):
         abort(502)
+    if type(ticket["priority"]) is not int:
+        ticket["priority"] = None
     ticket["created_at"] = _local_time(ticket.get("created_at"))
 
 

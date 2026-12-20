@@ -1,0 +1,10 @@
+{% set level, label = ticket | ticket_priority %}
+<span class="ticket-priority ticket-priority--{{ level }}">
+    {% if priority_in_detail | default(false) %}
+        {{ label }}
+    {% elif level in ("pending", "unknown") %}
+        Приоритет {{ label | lower }}
+    {% else %}
+        {{ label }} приоритет
+    {% endif %}
+</span>
