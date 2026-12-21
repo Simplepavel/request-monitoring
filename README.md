@@ -7,10 +7,10 @@
 | Пункт | Материалы |
 |---|---|
 | 1–2. Техническое задание | [ТЗ в XML](documentation/technical_specification.xml) |
-| 3. Анализ предметной области | [ER-диаграмма в draw.io](documentation/er_diagram.drawio), [20 пользовательских историй]() |
+| 3. Анализ предметной области | [ER-диаграмма в draw.io](documentation/er_diagram.drawio), [20 пользовательских историй](documentation/user_stories.md) |
 | 4. Развертывание | [Порядок запуска и миграции](documentation/how_to_run.md) |
 | 5. Тестирование | [Запуск тестов](tests/README.md), [тестовые данные](tests/data.sql) |
-| 6. Интерфейс и API | [Руководство пользователя](documentation/guide.md), [Справочник HTTP API добавить](-) |
+| 6. Веб-интерфейс | [Руководство пользователя](documentation/guide.md) |
 | 7+. Транзакции | [Транзакции](documentation/transactions.md) |
 
 ## Возможности проекта
